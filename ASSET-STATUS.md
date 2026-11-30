@@ -1,4 +1,2 @@
-# Asset status and next steps
-All meshes are illustrative procedural geometry, not exact Jaquar models. No manufacturer images or CAD files were downloaded: binary network access failed. Official category reference: https://www.jaquar.com/en/jaquar-products . Manufacturer sample with OBJ/FBX downloads: https://www.jaquar.com/en/jaquar-vignette-p-faucet-range/vignette-black-chrome-wall-mixer-exposed-shower-and-hand-shower . Obtain the authorized originals for each selected SKU and convert to GLB with Blender, preserving scale, materials and UVs. The lighting display represents one example only, not all lighting subcategories. Prices are demonstration values.
-
-Future upload workflow: SKU, category, dimensions, finish, 20–60 overlapping photos or direct CAD/GLB upload; private storage; asynchronous reconstruction worker; preview; approval; publish. Reflective chrome and ceramic can require manual modelling. Never automatically publish unchecked reconstruction. No image-to-3D processing is implemented in this demo.
+# Realistic preview
+Six generic AI-generated textured GLB assets from https://mint.gg/free-3d-models/category/bathroom-home (CC0). No manufacturer claims. Python downloader validates GLB header and length. Visual review and FPS testing pending. Original 21-item concept is preserved on main until preview is verified.
