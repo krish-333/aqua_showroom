@@ -17,3 +17,6 @@ Edit lib/products.json to change the sample catalogue. The renderer generates il
 
 ## Limitations
 No real payment, admin authentication, stock reservation, delivery calculation, or production abuse protection. Razorpay integration needs merchant credentials, verified server-side payment signatures and webhooks. Do not accept real orders with this demo. Vercel deployment and browser rendering require verification. Vercel Hobby is intended for personal non-commercial use; choose an appropriate plan for client/commercial hosting.
+
+## Expanded concept demo
+21 display fixtures covering 17 bath categories plus a lighting example (four sanitaryware subtypes). Use collection selector to jump to a fixture. All models are illustrative, not manufacturer assets. See ASSET-STATUS.md. Browser and hosted deployment not verified. Deploy from root using `vercel --prod`; checkout is simulated. Existing Supabase integration is optional.
