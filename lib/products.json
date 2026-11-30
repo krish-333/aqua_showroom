@@ -1,110 +1,102 @@
 [
   {
-    "id": "wc1",
+    "id": "ops-wht-15961biufsmtl",
     "t": "wc",
-    "n": "Close-coupled porcelain toilet",
+    "n": "Opal Wall-Hung WC",
     "cn": "Gloss white",
     "p": 18500,
-    "m": 0,
-    "height": 0.82,
-    "hash": "056ffb58e30d86aed2e24926770f91b96745c662cf30c6e5a03c1b8ad5021c37",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
+    "m": 0.24,
+    "rg": "Jaquar Opal",
+    "d": "Tankless wall-hung toilet with a slim seat.",
     "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
+      "SKU OPS-WHT-15961BIUFSMTL"
     ],
-    "est": 1
+    "est": 1,
+    "source": "https://www.jaquar.com/en/opal-3/tankless-wall-hung-wc-6",
+    "geometry": "https://www.jaquarmidlands.com/planner/models/meshopt-2026-11-19/opal-tankless-wc/opal-tankless-wc.glb",
+    "sha256": "228d9ffd66e9b71e9a693cea0c18fcdde83ca15d78fd58a06a8eacba0ca4eb2a"
   },
   {
-    "id": "vessel1",
+    "id": "jds-wht-25907n",
     "t": "basin",
-    "n": "Pedestal ceramic basin",
+    "n": "JDR Thin Rim Basin",
     "cn": "Gloss white",
     "p": 9500,
-    "m": 0,
-    "height": 0.85,
-    "hash": "ec7f30804df1d1d91e8660634fefb6406b5a07ba28e62e20b53e7993d099e2ce",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
+    "m": 0.9,
+    "rg": "Jaquar Designer Range",
+    "d": "Rectangular countertop basin, 530 × 420 × 140 mm.",
     "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
+      "SKU JDS-WHT-25907N"
     ],
-    "est": 1
+    "est": 1,
+    "source": "https://www.jaquar.com/en/jaquar-designer-range-sanitaryware/washbasin-counter-top-thin-rim?Id=12222",
+    "geometry": "https://www.jaquarmidlands.com/planner/models/meshopt-2026-11-19/jdr-rectangular-basin/jdr-rectangular-basin.glb",
+    "sha256": "af4c6a22b157fd659962457c0626d442241c6a2547bdeb19456f56d3f163143e"
   },
   {
-    "id": "faucet",
+    "id": "qqt-chr-7011",
     "t": "faucet",
-    "n": "Chrome single-lever faucet",
+    "n": "Queens Pillar Cock",
     "cn": "Chrome",
     "p": 5500,
-    "m": 1,
-    "height": 0.32,
-    "hash": "e8b2ba3c44082824be0ddd5494f7a1dc65eb305a131716abf0fbdc1085b18f79",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
+    "m": 0.95,
+    "rg": "Jaquar Queens",
+    "d": "Chrome pillar tap for a wash basin.",
     "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
+      "SKU QQT-CHR-7011",
+      "Deck-mounted pillar tap"
     ],
-    "est": 1
+    "est": 1,
+    "source": "https://global.jaquar.com/en/basin-tap-chrome"
   },
   {
-    "id": "shower",
+    "id": "hsh-chr-1655",
     "t": "shower",
-    "n": "Square rain shower",
+    "n": "Maze Square Hand Shower",
+    "cn": "Chrome",
+    "p": 3200,
+    "m": 1.35,
+    "rg": "Jaquar Maze",
+    "d": "Single-flow hand shower with a 95 × 95 mm square head.",
+    "s": [
+      "SKU HSH-CHR-1655"
+    ],
+    "est": 1,
+    "source": "https://global.jaquar.com/en/single-function-square-shape-maze-hand-shower-chrome",
+    "geometry": "https://www.jaquarmidlands.com/planner/models/meshopt-2026-11-19/maze-hand-shower/maze-hand-shower.glb",
+    "sha256": "8053b6d284bbf2f83aa652ce0ca6c707931918a5f6c3b2266dce6cdea3a69cd7"
+  },
+  {
+    "id": "jwp-wht-arc190cx",
+    "t": "tub",
+    "n": "Arc Combi Whirlpool Bath",
+    "cn": "White acrylic",
+    "p": 65000,
+    "m": 0.08,
+    "rg": "Jaquar Arc",
+    "d": "Whirlpool bathtub with a 1900 × 900 mm footprint.",
+    "s": [
+      "SKU JWP-WHT-ARC190CX"
+    ],
+    "est": 1,
+    "source": "https://www.jaquar.com/en/whirlpools-bathtubs/bath-tub-arc-combi-system",
+    "geometry": "https://www.jaquarmidlands.com/planner/models/meshopt-2026-11-19/arc-whirlpool/arc-whirlpool.glb",
+    "sha256": "71f9de7afd05ca951b6742ad7e65a7dae7398e8433bc20b85b7feea7222a5232"
+  },
+  {
+    "id": "orp-chr-10125pm",
+    "t": "diverter",
+    "n": "Ornamix Prime 3-in-1 Mixer",
     "cn": "Chrome",
     "p": 8500,
-    "m": 1.75,
-    "height": 0.28,
-    "hash": "5462bb7b44ef6f06a01a0097443b880f09ff2d7a630a47f80013c21949f14f6a",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
+    "m": 1.0,
+    "rg": "Jaquar Ornamix Prime",
+    "d": "Wall-mounted bath and shower mixer with connections for a hand shower and an overhead shower.",
     "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
+      "SKU ORP-CHR-10125PM",
+      "115 mm bend pipe"
     ],
-    "est": 1
-  },
-  {
-    "id": "tub",
-    "t": "tub",
-    "n": "Freestanding oval bath",
-    "cn": "White",
-    "p": 65000,
-    "m": 0,
-    "height": 0.62,
-    "hash": "302f97efb09e0cd6852d8c1b64ceb3beb027db0ec27a2624dcdee6df29a763f8",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
-    "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
-    ],
-    "est": 1
-  },
-  {
-    "id": "vanity",
-    "t": "vanity",
-    "n": "Wooden vanity with basin",
-    "cn": "Oak and white",
-    "p": 35000,
-    "m": 0.25,
-    "height": 0.8,
-    "hash": "42e8a2c456a47e0a19520e146522a9937aff7b6c9971aef6d8427d0fc8fff960",
-    "rg": "Studio collection",
-    "a": [],
-    "d": "Realistic generic demonstration fixture; not a manufacturer SKU.",
-    "s": [
-      "Textured 3D visualization",
-      "Illustrative price"
-    ],
-    "est": 1
+    "est": 1,
+    "source": "https://www.jaquar.com/en/single-lever-wall-mixer-3-in-1-system-chrome-3"
   }
 ]
