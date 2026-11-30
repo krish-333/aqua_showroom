@@ -60,6 +60,13 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 .bk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25}
 
 :root{--bg:#f7f5f0;--fg:#242722;--mut:#676c63;--card:#fffdf8;--line:#dedbd1;--acc:#304e42;--accfg:#fff;color-scheme:light}header{padding:16px 28px;gap:14px}.logo{font-size:24px;letter-spacing:-.8px}.logo small{letter-spacing:1.4px;text-transform:uppercase;font-size:10px}.pill{padding:10px 18px}.card{border-radius:16px}.pd{padding-top:20px}.pd h1{font-size:38px;line-height:1.15}.hint{bottom:18px}.pad{bottom:66px}.intro{position:absolute;top:22px;left:24px;z-index:2;background:#fffdf2ed;color:#26372d;padding:18px 22px;border-radius:12px;max-width:310px;pointer-events:none}.intro small{letter-spacing:2px;font-size:10px}.intro h2{font-size:24px;line-height:1.1;margin:8px 0}.intro p{font-size:12px;margin:0}.jump{position:absolute;right:18px;top:22px;z-index:3;display:grid;gap:7px}.jump button{background:#fffdf2ed;border:0;border-radius:8px;padding:8px 12px;color:#26372d;text-align:left}.jump button:hover{background:white}@media(max-width:650px){header{padding:10px;gap:5px}.logo{font-size:17px}.logo small{font-size:8px}.pill{padding:7px 10px;font-size:12px}.intro{left:10px;top:10px;max-width:170px;padding:10px}.intro h2{font-size:17px}.intro p{display:none}.jump{right:10px;top:10px}.jump button{font-size:11px;padding:6px}.pd h1{font-size:28px}}
+.hint .touch-help{display:none}
+@media(max-width:650px){
+  .hint{width:max-content;max-width:calc(100% - 24px);bottom:max(14px,env(safe-area-inset-bottom));font-size:12px}
+  .hint .keyboard-help{display:none}
+  .hint .touch-help{display:inline}
+  .pad{bottom:calc(59px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -71,7 +78,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <main>
   <section id="showroom">
     <div class="pad"><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
-    <div class="hint">WASD or arrow keys to walk. Drag to look. Tap a product to open it.</div>
+    <div class="hint"><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag to look. Use arrows to move. Tap a product.</span></div>
   </section>
   <section id="store" hidden><div class="chips" id="chips"></div><div class="grid" id="grid"></div></section>
 </main>
