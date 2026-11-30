@@ -1,7 +1,7 @@
 # Aqua Ceramics — Vercel showroom demo
 
 ## Local preview
-Install Node.js 20 or newer. Run `npm run dev` and visit http://localhost:3000. No npm dependencies are needed. Three.js is loaded from a CDN, so internet and WebGL are required. Run `npm test` for backend validation tests.
+Install Node.js 20 or newer. Run `npm run dev` and visit http://localhost:3000. No npm dependencies are needed. Three.js and Meshoptimizer are loaded from a CDN, so internet and WebGL are required. Run `npm test` for backend validation tests.
 
 ## GitHub + Vercel
 1. Create a GitHub repository and upload the CONTENTS of this folder (package.json and vercel.json must be at repository root).
@@ -14,7 +14,7 @@ Create a Supabase project. Run schema.sql in its SQL editor. In Vercel project S
 
 ## Catalogue and assets
 
-The manufacturer preview includes two Jaquar fixtures. See [asset status](ASSET-STATUS.md) for their original attachments and the outstanding categories. The API and order validator read `lib/catalog.js`. Keep `lib/products.json` in sync when updating the sample catalogue. Each catalogue ID maps to a GLB in `public/models/`. Prices are illustrative.
+The showroom includes six Jaquar fixtures across the sanitaryware, fittings, and spa suites. See [asset status](ASSET-STATUS.md) for their original attachments and the outstanding categories. The API and order validator read `lib/catalog.js`. Keep `lib/products.json` in sync when updating the sample catalogue. Each catalogue ID maps to a GLB in `public/models/`. Prices are illustrative.
 
 Use WASD or arrow keys to walk and drag to look. The four on-screen controls work with touch. Tap a fixture or its label to open its detail page. The cart is stored in the browser. Checkout simulates an order.
 

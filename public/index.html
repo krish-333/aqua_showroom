@@ -87,6 +87,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <aside class="dr" id="dr" hidden></aside>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.24.0/meshopt_decoder.js"></script>
 <script type="module">
 const T=THREE,$=id=>document.getElementById(id),fmt=n=>'₹'+n.toLocaleString('en-IN');
 const CAT={vanity:'Vanities',wc:'Toilets',bidet:'Bidets',basin:'Basins',vessel:'Basins',urinal:'Urinals',"faucet":"Faucets","shower":"Showers","cloud":"Cloud Showers","heater":"Water Heaters","wellness":"Innovative Wellness Solutions","whirlpool":"Whirlpool Bathtubs","tub":"Bath Tubs","spa":"Spas","sauna":"Saunas","enclosure":"Shower Enclosure","steam":"Steam Bath Solutions","panel":"Shower Panels","flush":"Flushing Systems","accessory":"Accessories","diverter":"Diverters & Shower Valves","thermo":"Thermostatic Mixers","light":"Lighting"};
@@ -96,12 +97,16 @@ const P = await response.json();
 const get = id => P.find(product => product.id === id);
 
 const models = new Map();
-const loader = new T.GLTFLoader();
+const loader = new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 async function loadModel(product) {
   const { scene } = await loader.loadAsync('/models/' + product.id + '.glb');
+  if (product.t === 'tub') scene.rotation.y = Math.PI / 2;
   const bounds = new T.Box3().setFromObject(scene);
   if (bounds.isEmpty()) throw new Error('Empty model ' + product.id);
-  models.set(product.id, scene);
+  scene.position.sub(new T.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.min.y, bounds.min.z));
+  const model = new T.Group();
+  model.add(scene);
+  models.set(product.id, model);
 }
 const build = product => models.get(product.id).clone(true);
 
@@ -177,7 +182,11 @@ const stone=std({color:0xc8b7a1,roughness:.65}), walnut=std({map:tex('wood'),rou
 const mirror=new T.MeshStandardMaterial({color:0xe2e1dd,metalness:1,roughness:.09,envMapIntensity:1});
 const glass=new T.MeshPhysicalMaterial({color:0xdbe6e3,transparent:true,opacity:.13,roughness:.1,metalness:.05,depthWrite:false,side:T.DoubleSide});
 const block=(parent,w,h,d,x,y,z,mat)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.receiveShadow=true;parent.add(o);return o};
-const zones = [{title:'THE FITTINGS GALLERY',ids:P.map(product => product.id)}];
+const zones = [
+  {title:'THE CONTEMPORARY SUITE',ids:['jds-wht-25907n','ops-wht-15961biufsmtl']},
+  {title:'THE FITTINGS GALLERY',ids:['qqt-chr-7011','hsh-chr-1655']},
+  {title:'THE SPA SUITE',ids:['jwp-wht-arc190cx','orp-chr-10125pm']},
+];
 function plaque(title){const c=document.createElement('canvas');c.width=1024;c.height=128;const x=c.getContext('2d');x.fillStyle='#342d25';x.fillRect(0,0,1024,128);x.fillStyle='#e9d7b7';x.font='36px Georgia';x.textAlign='center';x.fillText(title,512,78);return new T.CanvasTexture(c)}
 zones.forEach((zone,j)=>{
  const bz=-(j*BAY+BAY/2);
@@ -194,9 +203,16 @@ zones.forEach((zone,j)=>{
  light.shadow.bias=-.0004;
  light.shadow.normalBias=.015;
  const fixture=new T.Mesh(new T.CircleGeometry(.085,20),led);fixture.rotation.x=Math.PI/2;fixture.position.copy(light.position);sc.add(fixture);
- const g=build(p);g.position.set(0,p.m,p.t==='faucet'?.34:.09);g.userData.pid=p.id;g.traverse(o=>{if(o.isMesh)o.castShadow=true});pv.add(g);roots.push(g);
- if(p.t==='faucet'){block(pv,1.65,.09,.65,0,p.m-.045,.42,stone);block(pv,1.5,.75,.53,0,.48,.4,walnut)}
- if(id==='vanity'||id==='vessel1'){block(pv,1.12,.82,.035,0,1.98,.11,brass);block(pv,1.06,.76,.04,0,1.98,.14,mirror)}
+ const g=build(p);g.position.set(0,p.m,({basin:.19,faucet:.34,tub:.36})[p.t]??.085);g.userData.pid=p.id;g.traverse(o=>{if(o.isMesh)o.castShadow=true});pv.add(g);roots.push(g);
+ if(p.t==='faucet'||p.t==='basin'){
+  block(pv,1.65,.09,.65,0,p.m-.045,.37,stone);
+  block(pv,1.5,p.m-.18,.53,0,p.m/2,.35,walnut);
+ }
+ if(p.t==='tub'){
+  block(pv,2.06,.46,.055,0,.31,1.285,stone);
+  for(const end of [-1,1])block(pv,.055,.46,.95,end, .31,.81,stone);
+ }
+ if(p.t==='basin'){block(pv,1.12,.82,.035,0,1.98,.11,brass);block(pv,1.06,.76,.04,0,1.98,.14,mirror)}
  if(p.t==='shower'){block(pv,.025,2.15,1.45,-1.1,1.12,.85,glass);block(pv,.035,.035,1.45,-1.1,2.2,.85,brass)}
  const b=new T.Box3().setFromObject(g),sz=b.getSize(new T.Vector3());const shadow=new T.Mesh(new T.PlaneGeometry(Math.max(.45,sz.z*1.2),Math.max(.45,sz.x*1.2)),shMat);shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.086,.55);pv.add(shadow);
  const label=new T.Mesh(new T.PlaneGeometry(.85,.2125),new T.MeshBasicMaterial({map:sign(p)}));label.position.set(.95,1.23,.16);label.userData.pid=p.id;pv.add(label);roots.push(label);
