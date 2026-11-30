@@ -69,7 +69,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
   <button class="pill" id="cartBtn">Cart (0)</button>
 </header>
 <main>
-  <section id="showroom"><div class="intro"><small>THE VIRTUAL GALLERY</small><h2>Explore the art of everyday living.</h2><p>Walk through our collections. Select any fixture to discover more.</p></div><div class="jump" id="jump"></div>
+  <section id="showroom">
     <div class="pad"><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
     <div class="hint">Drag left or right to look around, up or down to walk. Tap a product to open it.</div>
   </section>
@@ -151,7 +151,7 @@ function mkEnv(r){const s=new T.Scene();
  const L=(w,h,x,y,z,i)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(i,i,i),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
  L(10,6,0,12,4,6);L(8,8,-12,4,6,4);L(8,8,12,5,3,3);L(14,3,0,2,14,2.5);
  const g=new T.PMREMGenerator(r),t=g.fromScene(s,.02).texture;g.dispose();return t}
-const mkR=o=>{const r=new T.WebGLRenderer(Object.assign({antialias:true},o));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;return r};
+const mkR=o=>{const r=new T.WebGLRenderer(Object.assign({antialias:false},o));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;return r};
 const blobT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.75)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();
 const shMat=new T.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.5});
 function tex(k){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d'),R=Math.random;
@@ -187,7 +187,7 @@ function viewer(el,p){setStudio(p);const w=el.clientWidth||340,h=Math.round(Math
 const r=mkR({}),sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
 const BAY=3.4,HW=2.8,PER=Math.ceil(P.length/2),L=PER*BAY,H=3.4,roots=[],kinds=['marble','wood','tile','marble'];
 LITE=1;cam.rotation.order='YXZ';
-r.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1:1.25));$('showroom').prepend(cv);
+r.setPixelRatio(Math.min(devicePixelRatio,1));$('showroom').prepend(cv);
 sc.background=new T.Color(0xd8c9b4);sc.fog=new T.Fog(0xd8c9b4,18,55);sc.environment=mkEnv(r);
 sc.add(new T.HemisphereLight(0xffffff,0xb8a58b,1.35));
 const lamp=new T.PointLight(0xfff1dc,.9,10,1.2);sc.add(lamp);
@@ -222,7 +222,7 @@ function rl(){if(mode!=='showroom'||!$('ov').hidden){rRun=0;return}
  requestAnimationFrame(rl)}
 function startR(){dirty=1;if(!rRun){rRun=1;rl()}}
 addEventListener('resize',resize);
-$('jump').innerHTML=P.map((p,i)=>`<button data-i="${i}">${i+1} · ${p.rg}</button>`).join('');$('jump').onclick=e=>{const b=e.target.closest('[data-i]');if(b){const i=Number(b.dataset.i);tz=clampZ(-((i>>1)*BAY+BAY/2));tyaw=i%2?-Math.PI/2:Math.PI/2}};
+
 $('prev').onclick=()=>tyaw=clampY(tyaw+.8);$('next').onclick=()=>tyaw=clampY(tyaw-.8);
 $('fwd').onclick=()=>tz=clampZ(tz-BAY/2);$('bak').onclick=()=>tz=clampZ(tz+BAY/2);
 addEventListener('keydown',e=>{if(mode!=='showroom'||!$('ov').hidden)return;
@@ -282,7 +282,7 @@ function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('c
 $('cartBtn').onclick=()=>{step=step==='done'?'cart':step;drawer($('dr').hidden)};
 $('bk').onclick=()=>drawer(false);
 
-const nav=document.createElement('select');nav.setAttribute('aria-label','Jump to product display');nav.style.cssText='position:absolute;top:14px;right:14px;z-index:8;max-width:48%;padding:10px;background:#fff;color:#24372e;border:1px solid #c8bca7;border-radius:8px';nav.innerHTML='<option value="">Explore collection…</option>'+P.map((p,i)=>`<option value="${i}">${CAT[p.t]} · ${p.n}</option>`).join('');nav.onchange=()=>{if(nav.value==='')return;const i=Number(nav.value);tz=clampZ(-(Math.floor(i/2)*BAY+BAY/2));tyaw=i%2?-Math.PI/2:Math.PI/2;};$('showroom').append(nav);renderStore();setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
+renderStore();setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
 </script>
 </body>
 </html>
