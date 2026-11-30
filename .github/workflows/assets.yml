@@ -12,6 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python scripts/fetch_models.py
+      - run: npm install
       - run: node --test
       - run: |
           git config user.name github-actions[bot]
