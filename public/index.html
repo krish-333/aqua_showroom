@@ -71,7 +71,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <main>
   <section id="showroom">
     <div class="pad"><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
-    <div class="hint">Drag left or right to look around, up or down to walk. Tap a product to open it.</div>
+    <div class="hint">WASD or arrow keys to walk. Drag to look. Tap a product to open it.</div>
   </section>
   <section id="store" hidden><div class="chips" id="chips"></div><div class="grid" id="grid"></div></section>
 </main>
@@ -83,71 +83,20 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <script type="module">
 const T=THREE,$=id=>document.getElementById(id),fmt=n=>'₹'+n.toLocaleString('en-IN');
 const CAT={vanity:'Vanities',wc:'Toilets',bidet:'Bidets',basin:'Basins',vessel:'Basins',urinal:'Urinals',"faucet":"Faucets","shower":"Showers","cloud":"Cloud Showers","heater":"Water Heaters","wellness":"Innovative Wellness Solutions","whirlpool":"Whirlpool Bathtubs","tub":"Bath Tubs","spa":"Spas","sauna":"Saunas","enclosure":"Shower Enclosure","steam":"Steam Bath Solutions","panel":"Shower Panels","flush":"Flushing Systems","accessory":"Accessories","diverter":"Diverters & Shower Valves","thermo":"Thermostatic Mixers","light":"Lighting"};
-const fallbackProducts=[{"id":"wc1","t":"wc","n":"Close-coupled porcelain toilet","cn":"Gloss white","p":18500,"m":0,"height":0.82,"hash":"056ffb58e30d86aed2e24926770f91b96745c662cf30c6e5a03c1b8ad5021c37","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1},{"id":"vessel1","t":"basin","n":"Pedestal ceramic basin","cn":"Gloss white","p":9500,"m":0,"height":0.85,"hash":"ec7f30804df1d1d91e8660634fefb6406b5a07ba28e62e20b53e7993d099e2ce","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1},{"id":"faucet","t":"faucet","n":"Chrome single-lever faucet","cn":"Chrome","p":5500,"m":1,"height":0.32,"hash":"e8b2ba3c44082824be0ddd5494f7a1dc65eb305a131716abf0fbdc1085b18f79","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1},{"id":"shower","t":"shower","n":"Square rain shower","cn":"Chrome","p":8500,"m":1.75,"height":0.28,"hash":"5462bb7b44ef6f06a01a0097443b880f09ff2d7a630a47f80013c21949f14f6a","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1},{"id":"tub","t":"tub","n":"Freestanding oval bath","cn":"White","p":65000,"m":0,"height":0.62,"hash":"302f97efb09e0cd6852d8c1b64ceb3beb027db0ec27a2624dcdee6df29a763f8","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1},{"id":"vanity","t":"vanity","n":"Wooden vanity with basin","cn":"Oak and white","p":35000,"m":0.25,"height":0.8,"hash":"42e8a2c456a47e0a19520e146522a9937aff7b6c9971aef6d8427d0fc8fff960","rg":"Studio collection","a":[],"d":"Realistic generic demonstration fixture; not a manufacturer SKU.","s":["Textured 3D visualization","Illustrative price"],"est":1}];
-const P=await fetch('/api/products').then(r=>{if(!r.ok)throw Error('Catalogue unavailable');return r.json()}).then(p=>{if(!Array.isArray(p)||!p.length)throw Error('Invalid catalogue');return p}).catch(e=>{console.warn('Using bundled demo catalogue:',e);return fallbackProducts});
-const get=id=>P.find(x=>x.id===id);
+const response = await fetch('/api/products');
+if (!response.ok) throw new Error('Catalogue unavailable');
+const P = await response.json();
+const get = id => P.find(product => product.id === id);
 
-/* ---------- procedural ceramic models (metres, back at z=0, bottom at y=0) ---------- */
-let LITE=0;const cer=(c,matt)=>LITE?new T.MeshStandardMaterial({color:c,roughness:matt?.45:.12,metalness:.05,envMapIntensity:matt?.6:1.3,side:T.DoubleSide}):new T.MeshPhysicalMaterial({color:c,roughness:matt?.45:.08,clearcoat:matt?.3:1,clearcoatRoughness:matt?.4:.03,side:T.DoubleSide});
-const chr=()=>new T.MeshStandardMaterial({color:0xe3e7ea,metalness:1,roughness:.07});
-const lathe=(pts,m)=>new T.Mesh(new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),40),m);
-function rbox(w,h,d,r,m){const s=new T.Shape(),x=-w/2,y=-h/2;
- s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
- const g=new T.ExtrudeGeometry(s,{depth:d-.02,bevelEnabled:true,bevelThickness:.01,bevelSize:.01,bevelSegments:3,curveSegments:8});g.translate(0,0,-(d-.02)/2);return new T.Mesh(g,m)}
-function tap(g,k,x,y,z,h){const b=new T.Mesh(new T.CylinderGeometry(.022,.027,h,24),k);b.position.set(x,y+h/2,z);g.add(b);
- const c=new T.CatmullRomCurve3([new T.Vector3(x,y+h,z),new T.Vector3(x,y+h+.04,z),new T.Vector3(x,y+h+.04,z+.07),new T.Vector3(x,y+h-.03,z+.15)]);g.add(new T.Mesh(new T.TubeGeometry(c,24,.011,10),k));
- const l=new T.Mesh(new T.CylinderGeometry(.008,.008,.07,10),k);l.rotation.z=Math.PI/2;l.position.set(x+.035,y+h-.015,z);g.add(l)}
-const BOWL=[[.001,-.26],[.07,-.25],[.14,-.2],[.175,-.1],[.185,-.01],[.17,.015],[.15,.01],[.148,-.02],[.13,-.1],[.09,-.17],[.04,-.2],[.001,-.2]];
-const B={
-wc(c,fl,mt){const g=new T.Group(),m=cer(c,mt),k=chr(),y=fl?.46:.26;
- const bw=lathe(BOWL,m);bw.scale.z=1.45;bw.position.set(0,y,.27);g.add(bw);
- const e=new T.Shape();e.absellipse(0,0,.2,.29,0,6.2832);
- const ld=new T.Mesh(new T.ExtrudeGeometry(e,{depth:.015,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:3,curveSegments:40}),cer(c,mt));ld.rotation.x=-Math.PI/2;ld.position.set(0,y+.02,.27);g.add(ld);
- if(fl){const b=rbox(.34,.46,.46,.07,m);b.position.set(0,.23,.26);g.add(b);const t=rbox(.42,.4,.2,.04,m);t.position.set(0,.7,.105);g.add(t);
-  const bt=new T.Mesh(new T.CylinderGeometry(.03,.03,.012,24),k);bt.position.set(0,.906,.105);g.add(bt)}
- else{const b=rbox(.38,.4,.2,.06,m);b.position.set(0,.34,.1);g.add(b);const p=rbox(.2,.12,.012,.02,k);p.position.set(0,.5,.19);}
- return g},
-bidet(c){const g=new T.Group(),m=cer(c),k=chr();
- const bw=lathe(BOWL,m);bw.scale.z=1.25;bw.position.set(0,.26,.24);g.add(bw);
- const d=rbox(.4,.06,.16,.03,m);d.position.set(0,.28,.08);g.add(d);const b=rbox(.38,.34,.2,.06,m);b.position.set(0,.34,.1);g.add(b);
- tap(g,k,0,.31,.07,.06);return g},
-basin(c,half){const g=new T.Group(),m=cer(c),k=chr(),by=half?.35:.8;
- const bw=lathe([[.001,-.05],[.1,-.05],[.2,0],[.27,.06],[.285,.1],[.27,.105],[.255,.095],[.2,.06],[.1,0],[.001,0]],m);bw.scale.z=.8;bw.position.set(0,by,.23);g.add(bw);
- const s=rbox(.58,.09,.035,.01,m);s.position.set(0,by+.125,.022);g.add(s);
- const pd=lathe(half?[[.001,0],[.07,0],[.06,.03],[.045,.1],[.045,.3],[.07,.34],[.001,.34]]:[[.001,0],[.11,0],[.1,.03],[.05,.1],[.045,.6],[.07,.76],[.001,.76]],m);pd.position.set(0,0,.2);g.add(pd);
- tap(g,k,0,by+.105,.075,.06);return g},
-vessel(c,oval,matt,slab){const g=new T.Group(),m=cer(c,matt),k=chr();
- const s=rbox(.95,.05,.5,.01,new T.MeshStandardMaterial({color:slab,roughness:.35}));s.position.set(0,.025,.25);g.add(s);
- const b=lathe([[.001,0],[.09,0],[.15,.05],[.19,.13],[.195,.16],[.18,.165],[.172,.14],[.13,.07],[.08,.02],[.001,.015]],m);if(oval)b.scale.set(1.45,1,.95);b.position.set(0,.05,.28);g.add(b);
- tap(g,k,0,.05,.07,.26);return g},
-urinal(c){const g=new T.Group(),m=cer(c),k=chr();
- const u=new T.Mesh(new T.SphereGeometry(1,32,24),m);u.scale.set(.19,.34,.2);u.position.set(0,.36,.05);g.add(u);
- const r=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshStandardMaterial({color:0x1b2022,roughness:.3}));r.scale.set(.1,.16,1);r.position.set(0,.33,.2505);g.add(r);
- const p=new T.Mesh(new T.CylinderGeometry(.018,.018,.34,16),k);p.position.set(0,.85,.03);g.add(p);
- const c2=new T.Mesh(new T.CylinderGeometry(.04,.04,.04,24),k);c2.position.set(0,.71,.03);g.add(c2);return g}};
-function rectangular(p){const g=new T.Group(),m=cer(0xfafafa,false),k=chr(),[w,d,h]=p.dimensions.map(v=>v/1000), bowlH=p.shape==='rect'?h:.16;
- const rings=[[.08,0],[.78,0],[.94,.18],[1,.85],[1,1],[.87,1],[.82,.85],[.60,.35],[.12,.20],[.06,.20]];const v=[],ind=[],N=96;
- for(const [r,y] of rings){for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a);v.push(Math.sign(c)*Math.pow(Math.abs(c),.42)*w/2*r,y*bowlH, d/2+Math.sign(s)*Math.pow(Math.abs(s),.42)*d/2*r)}}
- for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+N+1;ind.push(a,b,a+1,b,b+1,a+1)}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(ind);geo.computeVertexNormals();const bowl=new T.Mesh(geo,m);bowl.position.y=h-bowlH;g.add(bowl);if(p.shape!=='rect'){const body=rbox(w*.86,h-bowlH,d*.78,.045,m);body.position.set(0,(h-bowlH)/2,d*.43);g.add(body)}else{const shelf=rbox(w+.22,.045,d+.12,.015,new T.MeshStandardMaterial({color:0x8c7964}));shelf.position.set(0,-.025,d/2);g.add(shelf)}const drain=new T.Mesh(new T.CylinderGeometry(.023,.023,.006,32),k);drain.position.set(0,h-bowlH+bowlH*.21,d/2);g.add(drain);return g}
-function concept(p){const g=new T.Group(),white=cer(0xf8f5ef,false), gold=new T.MeshStandardMaterial({color:0xc39a51,metalness:.92,roughness:.25}),black=new T.MeshStandardMaterial({color:0x34383a,metalness:.7,roughness:.27}),metal=p.cn.includes('gold')?gold:p.cn.includes('Black')?black:chr(),wood=new T.MeshStandardMaterial({map:tex('wood'),roughness:.65}),glass=new T.MeshPhysicalMaterial({color:0xc5e7e7,transparent:true,opacity:.17,roughness:.08,side:T.DoubleSide,depthWrite:false});
-function box(w,h,d,x,y,z,m=metal){let o=rbox(w,h,d,Math.min(w,h,d)*.18,m);o.position.set(x,y,z);g.add(o);return o}function cyl(r,h,x,y,z,m=metal){let o=new T.Mesh(new T.CylinderGeometry(r,r,h,48),m);o.position.set(x,y,z);g.add(o);return o}function pipe(points,r=.018,m=metal){g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),48,r,16,false),m))}function dial(x,y,z){let o=cyl(.055,.045,x,y,z);o.rotation.x=Math.PI/2;return o}function bath(w,d,h){let o=lathe([[.02,0],[.65,0],[.83,.12],[1,.86],[1,1],[.91,1],[.86,.85],[.62,.18],[.02,.15]],white);o.scale.set(w/2,h,d/2);o.position.z=d/2+.08;g.add(o);let drain=cyl(.035,.008,0,h*.16,d/2+.08,chr());}
-switch(p.t){case 'faucet':box(.45,.07,.40,0,-.045,.23,wood);tap(g,metal,0,0,.12,.22);break;
-case 'shower':case 'cloud':pipe([[0,0,.03],[0,.55,.03],[0,.67,.22],[0,.67,.45]],.022);{let o=cyl(p.t==='cloud'?.34:.17,.035,0,.63,.45);o.scale.z=.66;for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++)cyl(.006,.012,i*.027,.606,.45+j*.027,black);}break;
-case 'heater':box(.58,.68,.37,0,.38,.22,white);box(.29,.10,.025,0,.15,.42,black);for(let x of [-.12,.12])cyl(.025,.10,x,.015,.15,chr());break;
-case 'wellness':case 'panel':box(.28,1.15,.095,0,.57,.07,metal);for(let y of [.22,.5,.78])dial(0,y,.15);pipe([[0,1,.1],[0,1.19,.15],[0,1.2,.36]],.025);cyl(.17,.035,0,1.17,.36);break;
-case 'whirlpool':case 'tub':case 'spa':bath(p.t==='spa'?2:1.5,p.t==='spa'?1.5:.78,.57);if(p.t!=='tub')for(let i=0;i<5;i++)dial((i-2)*.16,.29,.18);if(p.t==='spa')box(1.85,.13,1.35,0,.07,.82,wood);break;
-case 'sauna':box(1.65,2.15,.10,0,1.075,.07,wood);for(let x of [-.8,.8])box(.10,2.15,1.35,x,1.075,.73,wood);box(1.65,.12,1.35,0,2.15,.73,wood);box(1.35,.10,.45,0,.55,.35,wood);box(1.35,.10,.42,0,.95,.31,wood);box(.75,1.95,.035,.35,1.02,1.42,glass);box(.035,1.95,.045,-.03,1.02,1.42,black);box(.035,.35,.07,.08,1.12,1.47,gold);break;
-case 'enclosure':case 'steam':box(1.25,.09,1.1,0,.045,.60,white);for(let x of [-.61,.61]){box(.025,2,.95,x,1.08,.58,glass);box(.035,2,.035,x,1.08,1.08,metal);}box(1.2,2,.025,0,1.08,1.08,glass);box(1.25,.04,.04,0,2.09,1.08,metal);box(.035,.28,.07,.35,1.05,1.13,metal);if(p.t==='steam')box(1.2,.08,1.1,0,2.13,.6,white);break;
-case 'flush':box(.37,.23,.035,0,.12,.03,metal);box(.13,.08,.018,-.08,.12,.06,black);box(.10,.08,.018,.065,.12,.06,black);break;
-case 'accessory':for(let x of [-.28,.28]){dial(x,.12,.03);pipe([[x,.12,.04],[x,.12,.16]],.025)}pipe([[-.28,.12,.16],[0,.12,.16],[.28,.12,.16]],.019);break;
-case 'diverter':dial(0,.15,.04);box(.04,.22,.04,0,.20,.09,metal);break;
-case 'thermo':pipe([[-.19,.12,.15],[0,.12,.15],[.19,.12,.15]],.055);for(let x of [-.19,.19]){dial(x,.12,.02);cyl(.06,.07,x,.12,.15).rotation.z=Math.PI/2;}break;
-case 'light':box(.16,.38,.06,0,.22,.035,gold);cyl(.075,.32,0,.25,.13,new T.MeshStandardMaterial({color:0xffe7b5,emissive:0xffd38a,emissiveIntensity:.8}));break;}return g;}
-
-const models=new Map(),loader=new T.GLTFLoader();
-async function loadModel(p){let gltf;try{gltf=await loader.loadAsync('/models/'+p.id+'.glb')}catch(e){gltf=await loader.loadAsync('https://cdn.mint.gg/owned-artifacts/'+p.hash)}
-const obj=gltf.scene;let b=new T.Box3().setFromObject(obj),size=b.getSize(new T.Vector3());if(!size.y)throw Error('Empty model '+p.id);obj.scale.multiplyScalar(p.height/size.y);b=new T.Box3().setFromObject(obj);obj.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-b.min.z+.08);const group=new T.Group();group.add(obj);models.set(p.id,group)}
-const build=p=>models.get(p.id).clone(true);
+const models = new Map();
+const loader = new T.GLTFLoader();
+async function loadModel(product) {
+  const { scene } = await loader.loadAsync('/models/' + product.id + '.glb');
+  const bounds = new T.Box3().setFromObject(scene);
+  if (bounds.isEmpty()) throw new Error('Empty model ' + product.id);
+  models.set(product.id, scene);
+}
+const build = product => models.get(product.id).clone(true);
 
 /* ---------- shared helpers ---------- */
 function mkEnv(r){const s=new T.Scene();
@@ -187,19 +136,19 @@ function vloop(t){if(!vOn)return;if(drag||Math.abs(rotT-piv.rotation.y)>.001){pi
 function viewer(el,p){setStudio(p);const w=el.clientWidth||340,h=Math.round(Math.min(w*.9,440));sr.setPixelRatio(Math.min(devicePixelRatio,1.5));sr.setSize(w,h);fit(w/h);el.appendChild(sr.domElement);
  rotT=0;let sx=0,s0=0;el.onpointerdown=e=>{drag=1;sx=e.clientX;s0=rotT;el.setPointerCapture(e.pointerId)};
  el.onpointermove=e=>{if(drag)rotT=s0+(e.clientX-sx)*.008};
- el.onpointerup=()=>drag=0;t0=performance.now();vOn=1;sr.render(ss,scam);requestAnimationFrame(vloop)}
+ el.onpointerup=el.onpointercancel=()=>drag=0;t0=performance.now();vOn=1;sr.render(ss,scam);requestAnimationFrame(vloop)}
 
 /* ---------- showroom: a walk-in hall with a wall on each side ---------- */
 const r=mkR({}),sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
 const BAY=4.8,HW=3.8,PER=Math.ceil(P.length/2),L=PER*BAY,H=3.7,roots=[],kinds=['marble','wood','marble','wood'];
-LITE=1;cam.rotation.order='YXZ';
+cam.rotation.order='YXZ';
 r.setPixelRatio(Math.min(devicePixelRatio,1));$('showroom').prepend(cv);
 sc.background=new T.Color(0xc9b9a4);sc.fog=new T.Fog(0xc9b9a4,18,55);sc.environment=mkEnv(r);
 sc.add(new T.HemisphereLight(0xfff5e6,0x81786c,.75));
 const lamp=new T.PointLight(0xffe4bd,.35,9,2);sc.add(lamp);
 const std=o=>new T.MeshStandardMaterial(Object.assign({envMapIntensity:.3},o));
 const plane=(w,h,m,x,y,z,rx,ry)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),m);p.position.set(x,y,z);p.rotation.set(rx||0,ry||0,0);sc.add(p);return p};
-const sign=p=>{const c=document.createElement('canvas');c.width=640;c.height=160;const x=c.getContext('2d');x.fillStyle='#111819';x.fillRect(0,0,640,160);x.strokeStyle='#b8a070';x.lineWidth=4;x.strokeRect(6,6,628,148);x.textAlign='center';x.fillStyle='#f2f5f5';x.font='600 40px Jost,Arial,sans-serif';x.fillText(p.n,320,72);x.fillStyle='#d9c48a';x.font='500 34px Jost,Arial,sans-serif';x.fillText(fmt(p.p),320,122);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
+const sign=p=>{const c=document.createElement('canvas');c.width=640;c.height=160;const x=c.getContext('2d');x.fillStyle='#111819';x.fillRect(0,0,640,160);x.strokeStyle='#b8a070';x.lineWidth=4;x.strokeRect(6,6,628,148);x.textAlign='center';x.fillStyle='#f2f5f5';x.font='600 40px Jost,Arial,sans-serif';x.fillText(p.n,320,72,600);x.fillStyle='#d9c48a';x.font='500 34px Jost,Arial,sans-serif';x.fillText(fmt(p.p),320,122);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
 const brand=()=>{const c=document.createElement('canvas');c.width=1024;c.height=580;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,580);g.addColorStop(0,'#2b3638');g.addColorStop(1,'#182022');x.fillStyle=g;x.fillRect(0,0,1024,580);x.textAlign='center';x.fillStyle='#f2f5f5';x.font='600 120px Jost,Arial,sans-serif';x.fillText('Aqua Ceramics',512,290);x.fillStyle='#d9c48a';x.fillRect(312,330,400,4);x.fillStyle='#9fb0ae';x.font='400 40px Jost,Arial,sans-serif';x.fillText('Sanitaryware showroom · Vile Parle',512,400);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
 const fm=std({map:tex('floor'),roughness:.48,envMapIntensity:.35});fm.map.repeat.set(2*HW/1.8,(L+6)/1.8);
 plane(2*HW,L+6,fm,0,0,(6-L)/2,-Math.PI/2);
@@ -216,7 +165,7 @@ const stone=std({color:0xc8b7a1,roughness:.65}), walnut=std({map:tex('wood'),rou
 const mirror=new T.MeshStandardMaterial({color:0xe2e1dd,metalness:1,roughness:.09,envMapIntensity:1});
 const glass=new T.MeshPhysicalMaterial({color:0xdbe6e3,transparent:true,opacity:.13,roughness:.1,metalness:.05,depthWrite:false,side:T.DoubleSide});
 const block=(parent,w,h,d,x,y,z,mat)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);parent.add(o);return o};
-const zones=[{title:'THE CONTEMPORARY SUITE',ids:['wc1','vanity']},{title:'THE FITTINGS GALLERY',ids:['faucet','shower']},{title:'THE SPA SUITE',ids:['tub','vessel1']}];
+const zones = [{title:'THE FITTINGS GALLERY',ids:P.map(product => product.id)}];
 function plaque(title){const c=document.createElement('canvas');c.width=1024;c.height=128;const x=c.getContext('2d');x.fillStyle='#342d25';x.fillRect(0,0,1024,128);x.fillStyle='#e9d7b7';x.font='36px Georgia';x.textAlign='center';x.fillText(title,512,78);return new T.CanvasTexture(c)}
 zones.forEach((zone,j)=>{
  const bz=-(j*BAY+BAY/2);
@@ -229,41 +178,116 @@ zones.forEach((zone,j)=>{
  block(pv,3.7,.07,.08,0,3.25,.12,brass);
  const light=new T.SpotLight(0xffe5c4,2.5,7,Math.PI/5,.75,1.5);light.position.set(side*(HW-1.25),H-.12,bz+.15);light.target.position.set(side*(HW-.4),1,bz);sc.add(light,light.target);
  const fixture=new T.Mesh(new T.CircleGeometry(.085,20),led);fixture.rotation.x=Math.PI/2;fixture.position.copy(light.position);sc.add(fixture);
- const g=build(p);g.position.set(0,p.m+.08,.13);g.userData.pid=p.id;pv.add(g);roots.push(g);
- if(id==='faucet'){block(pv,1.65,.09,.65,0,.96,.42,stone);block(pv,1.5,.75,.53,0,.48,.4,walnut)}
+ const g=build(p);g.position.set(0,p.m,p.t==='faucet'?.34:.09);g.userData.pid=p.id;pv.add(g);roots.push(g);
+ if(p.t==='faucet'){block(pv,1.65,.09,.65,0,p.m-.045,.42,stone);block(pv,1.5,.75,.53,0,.48,.4,walnut)}
  if(id==='vanity'||id==='vessel1'){block(pv,1.12,.82,.035,0,1.98,.11,brass);block(pv,1.06,.76,.04,0,1.98,.14,mirror)}
- if(id==='shower'){block(pv,.025,2.15,1.45,-1.1,1.12,.85,glass);block(pv,.035,.035,1.45,-1.1,2.2,.85,brass)}
+ if(p.t==='shower'){block(pv,.025,2.15,1.45,-1.1,1.12,.85,glass);block(pv,.035,.035,1.45,-1.1,2.2,.85,brass)}
  const b=new T.Box3().setFromObject(g),sz=b.getSize(new T.Vector3());const shadow=new T.Mesh(new T.PlaneGeometry(Math.max(.45,sz.z*1.2),Math.max(.45,sz.x*1.2)),shMat);shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.086,.55);pv.add(shadow);
  const label=new T.Mesh(new T.PlaneGeometry(.85,.2125),new T.MeshBasicMaterial({map:sign(p)}));label.position.set(1.25,1.12,.12);label.userData.pid=p.id;pv.add(label);roots.push(label);
  });
 });
 
-let mode='showroom',rRun=0,dirty=1,cz=-1.7,tz=-1.7,yaw=.65,tyaw=.65;try{const v=JSON.parse(sessionStorage.getItem('aquaPose'));if(v){cz=tz=Math.max(-(L-1.6),Math.min(3,v.z));yaw=tyaw=v.yaw}}catch(e){}
-const clampZ=v=>Math.max(-(L-1.6),Math.min(3,v)),clampY=v=>Math.max(-1.75,Math.min(1.75,v));
-function resize(){const w=$('showroom').clientWidth,h=$('showroom').clientHeight;if(!w)return;r.setSize(w,h);cam.aspect=w/h;cam.fov=w/h<1?78:62;cam.updateProjectionMatrix();dirty=1}
-function rl(){if(mode!=='showroom'||!$('ov').hidden){rRun=0;return}
- const dz=tz-cz,dy=tyaw-yaw;if(Math.abs(dz)>.002||Math.abs(dy)>.002){cz+=dz*.12;yaw+=dy*.15;dirty=1}
- if(dirty){cam.position.set(0,1.6,cz);cam.rotation.set(0,yaw,0);lamp.position.set(0,2.8,cz-1);r.render(sc,cam);dirty=0}
- requestAnimationFrame(rl)}
-function startR(){dirty=1;if(!rRun){rRun=1;rl()}}
-addEventListener('resize',resize);
+let mode = 'showroom', rRun = false, dirty = true;
+const pose = {x:0, z:0.5, yaw:.82, pitch:-.13};
+try {
+  const saved = JSON.parse(sessionStorage.getItem('jaquarPose'));
+  for (const key of Object.keys(pose)) if (Number.isFinite(saved?.[key])) pose[key] = saved[key];
+} catch {}
+const target = {...pose};
+const keys = new Set();
+const velocity = new T.Vector2();
+const direction = new T.Vector2();
+const WALK_KEYS = ['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
+const clamp = T.MathUtils.clamp;
+const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden;
 
-$('prev').onclick=()=>tyaw=clampY(tyaw+.8);$('next').onclick=()=>tyaw=clampY(tyaw-.8);
-$('fwd').onclick=()=>tz=clampZ(tz-BAY/2);$('bak').onclick=()=>tz=clampZ(tz+BAY/2);
-addEventListener('keydown',e=>{if(mode!=='showroom'||!$('ov').hidden)return;
- if(e.key==='ArrowUp'||e.key==='w')tz=clampZ(tz-BAY/2);if(e.key==='ArrowDown'||e.key==='s')tz=clampZ(tz+BAY/2);if(e.key==='ArrowLeft'||e.key==='a')tyaw=clampY(tyaw+.5);if(e.key==='ArrowRight'||e.key==='d')tyaw=clampY(tyaw-.5)});
-cv.addEventListener('wheel',e=>{e.preventDefault();tz=clampZ(tz-e.deltaY*.01)},{passive:false});
+function resize() {
+  const width = $('showroom').clientWidth, height = $('showroom').clientHeight;
+  if (!width || !height) return;
+  r.setSize(width, height);
+  cam.aspect = width / height;
+  cam.fov = cam.aspect < 1 ? 78 : 62;
+  cam.updateProjectionMatrix();
+  dirty = true;
+}
+let lastFrame = 0;
+function rl(time) {
+  if (mode !== 'showroom' || !$('ov').hidden) {
+    rRun = false;
+    return;
+  }
+  const seconds = Math.min(.05, (time - lastFrame) / 1000);
+  lastFrame = time;
+  const easing = 1 - Math.exp(-14 * seconds);
+  const held = (letter, arrow) => Number(active() && (keys.has(letter) || keys.has(arrow)));
+  direction.set(held('d','arrowright') - held('a','arrowleft'),
+    held('s','arrowdown') - held('w','arrowup')).normalize();
+  velocity.lerp(direction.multiplyScalar(2.25), easing);
+  const sin = Math.sin(pose.yaw), cos = Math.cos(pose.yaw);
+  target.x = clamp(target.x + (velocity.x * cos + velocity.y * sin) * seconds, -HW+1.98, HW-1.98);
+  target.z = clamp(target.z + (-velocity.x * sin + velocity.y * cos) * seconds, -L+.45, 3);
+  for (const key of Object.keys(pose)) {
+    const delta = target[key] - pose[key];
+    if (Math.abs(delta) > .0005) {
+      pose[key] += delta * easing;
+      dirty = true;
+    }
+  }
+  if (dirty) {
+    cam.position.set(pose.x, 1.6, pose.z);
+    cam.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
+    lamp.position.set(pose.x, 2.8, pose.z - 1);
+    r.render(sc, cam);
+    dirty = false;
+  }
+  requestAnimationFrame(rl);
+}
+function startR() {
+  dirty = true;
+  if (rRun) return;
+  rRun = true;
+  lastFrame = performance.now();
+  requestAnimationFrame(rl);
+}
+function stepWalk(distance) {
+  target.x -= Math.sin(target.yaw) * distance;
+  target.z -= Math.cos(target.yaw) * distance;
+}
+addEventListener('resize', resize);
+$('prev').onclick = () => target.yaw += .65;
+$('next').onclick = () => target.yaw -= .65;
+$('fwd').onclick = () => stepWalk(.65);
+$('bak').onclick = () => stepWalk(-.65);
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  if (!active() || !WALK_KEYS.includes(key) || event.metaKey || event.ctrlKey || event.altKey) return;
+  event.preventDefault();
+  keys.add(key);
+});
+addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+cv.addEventListener('wheel', event => {
+  event.preventDefault();
+  stepWalk(clamp(event.deltaY * .008, -.6, .6));
+}, {passive:false});
 const rc=new T.Raycaster();
 function pick(e){const b=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1),cam);
  const h=rc.intersectObjects(roots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.pid)o=o.parent;return o&&o.userData.pid}
-let dn=0,mv=0,sx=0,sy=0,sYaw=0,sZ=0,hv=0;
-cv.onpointerdown=e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;sYaw=tyaw;sZ=tz;cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>8)mv=1;if(mv){tyaw=clampY(sYaw+dx*.006);tz=clampZ(sZ+dy*.015)}}
+let dn=0,mv=0,sx=0,sy=0,sYaw=0,sPitch=0,hv=0;
+cv.onpointerdown=e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;sYaw=target.yaw;sPitch=target.pitch;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>8)mv=1;if(mv){target.yaw=sYaw+dx*.006;target.pitch=clamp(sPitch+dy*.004,-.7,.55)}}
  else if(e.pointerType==='mouse'){const n=performance.now();if(n-hv>120){hv=n;cv.style.cursor=pick(e)?'pointer':'grab'}}};
+cv.onpointercancel=()=>dn=0;
 cv.onpointerup=e=>{dn=0;if(!mv){const id=pick(e);if(id)go('product-'+id)}};
 
 /* ---------- store ---------- */
-let cat='All',cart=JSON.parse(localStorage.getItem('aquaCart')||'{}'),step='cart',order='';
+let cat='All', cart={}, step='cart', order='';
+try {
+  const saved = JSON.parse(localStorage.getItem('aquaCart') || '{}');
+  for (const [id, quantity] of Object.entries(saved || {})) {
+    if (get(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99) cart[id] = quantity;
+  }
+} catch {}
 function renderStore(){if(!$('store').hidden)P.forEach(makeThumb);const cats=['All',...new Set(P.map(p=>CAT[p.t]))];
  $('chips').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${c}">${c}</button>`).join('');
  $('grid').innerHTML=P.filter(p=>cat==='All'||CAT[p.t]===cat).map(p=>`<div class="card"><button class="img" data-id="${p.id}" aria-label="Open ${p.n}"><img src="${th[p.id]}" alt="${p.n}"></button><div class="bd"><h3>${p.n}</h3><span class="note">${p.cn}</span><span class="price">${fmt(p.p)}</span><button class="pill" data-add="${p.id}">Add to cart</button></div></div>`).join('')}
@@ -280,34 +304,34 @@ function route(){const h=location.hash.slice(1);
  if(m!==mode)setMode(m);else if(m==='showroom'){resize();startR()}}
 addEventListener('hashchange',route);
 $('mode').onclick=()=>go(mode==='showroom'?'store':'showroom');
-function openP(p){sessionStorage.setItem('aquaPose',JSON.stringify({z:cz,yaw}));tz=cz;tyaw=yaw;vOn=0;$('ov').hidden=false;$('ov').scrollTop=0;
- $('ov').innerHTML=`<div class="pd"><button class="pill ghost" id="back">← Back to ${mode==='store'?'store':'showroom'}</button><div class="row"><div class="pic"><div id="viewer"></div><p class="note">Drag to turn the product.</p></div><div class="info"><span class="note">${p.rg} · ${CAT[p.t]} · ${p.cn}</span><h1>${p.n}</h1><div class="price" style="font-size:22px">${fmt(p.p)}</div><p>${p.d}</p><ul>${p.s.map(x=>`<li>${x}</li>`).join('')}</ul><div style="display:flex;gap:12px;align-items:center;margin-top:18px"><span class="qty"><button id="m" aria-label="Less">−</button><span id="q">1</span><button id="pl" aria-label="More">+</button></span><button class="pill" id="addp">Add to cart</button></div><p class="note">${p.est?'Demo price, to be replaced with the shop price list.':'Illustrative catalogue price; confirm with retailer.'} Generic textured demonstration model, not a manufacturer SKU. ${p.source?`<a href="${p.source}" target="_blank" rel="noopener">Manufacturer catalogue reference</a>`:""}</p><p class="note">Delivery and installation terms to be confirmed by the retailer.</p></div></div></div>`;
+function openP(p){sessionStorage.setItem('jaquarPose',JSON.stringify(pose));Object.assign(target,pose);keys.clear();velocity.set(0,0);vOn=0;$('ov').hidden=false;$('ov').scrollTop=0;
+ $('ov').innerHTML=`<div class="pd"><button class="pill ghost" id="back">← Back to ${mode==='store'?'store':'showroom'}</button><div class="row"><div class="pic"><div id="viewer"></div><p class="note">Drag to turn the product.</p></div><div class="info"><span class="note">${p.rg} · ${CAT[p.t]} · ${p.cn}</span><h1>${p.n}</h1><div class="price" style="font-size:22px">${fmt(p.p)}</div><p>${p.d}</p><ul>${p.s.map(x=>`<li>${x}</li>`).join('')}</ul><div style="display:flex;gap:12px;align-items:center;margin-top:18px"><span class="qty"><button id="m" aria-label="Less">−</button><span id="q">1</span><button id="pl" aria-label="More">+</button></span><button class="pill" id="addp">Add to cart</button></div><p class="note">${p.est?'Demo price, to be replaced with the shop price list.':'Illustrative catalogue price; confirm with retailer.'} ${p.source?`<a href="${p.source}" target="_blank" rel="noopener">Manufacturer catalogue reference</a>`:""}</p><p class="note">Delivery and installation terms to be confirmed by the retailer.</p></div></div></div>`;
  viewer($('viewer'),p);let n=1;
- $('back').onclick=()=>go(mode);$('m').onclick=()=>{n=Math.max(1,n-1);$('q').textContent=n};$('pl').onclick=()=>{n++;$('q').textContent=n};
+ $('back').onclick=()=>go(mode);$('m').onclick=()=>{n=Math.max(1,n-1);$('q').textContent=n};$('pl').onclick=()=>{n=Math.min(99,n+1);$('q').textContent=n};
  $('addp').onclick=()=>{add(p.id,n);go(mode)}}
 
 /* ---------- cart ---------- */
 Object.keys(cart).forEach(id=>{if(!get(id))delete cart[id]});
 const count=()=>Object.values(cart).reduce((a,b)=>a+b,0),total=()=>Object.entries(cart).reduce((a,[k,v])=>a+get(k).p*v,0);
-function add(id,n){cart[id]=(cart[id]||0)+n;step='cart';drawer(true)}
+function add(id,n){cart[id]=Math.min(99,(cart[id]||0)+n);step='cart';drawer(true)}
 function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('cartBtn').textContent=`Cart (${count()})`;if(open!==undefined){$('dr').hidden=!open;$('bk').hidden=!open}if($('dr').hidden)return;
  const ids=Object.keys(cart);
  let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">${step==='done'?'Order placed':step==='pay'?'Delivery details':'Your cart'}</h2><button class="pill ghost" id="x">Close</button></div>`;
  if(step==='done')h+=`<p>Thank you. Your demo order <b>${order}</b> is confirmed.</p><p class="note">In the live site the customer pays through Razorpay (UPI, cards, netbanking) and the shop gets the order instantly.</p><button class="pill" id="cont">Continue browsing</button>`;
  else if(!ids.length)h+=`<p style="margin-top:24px">Your cart is empty. Open any product and add it.</p>`;
- else if(step==='cart'){h+=ids.map(id=>{const p=get(id);return `<div class="ln"><img src="${th[id]}" alt=""><div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
+ else if(step==='cart'){h+=ids.map(id=>{const p=get(id);makeThumb(p);return `<div class="ln"><img src="${th[id]}" alt=""><div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
   h+=`<div style="display:flex;justify-content:space-between;margin:16px 0;font-weight:600"><span>Total</span><span>${fmt(total())}</span></div><button class="pill" id="co">Checkout</button>`}
  else h+=`<p class="note" style="margin-top:12px">Delivery charges are excluded in this demo.</p><input id="f1" placeholder="Full name" autocomplete="name"><input id="f2" placeholder="Phone number" inputmode="tel" autocomplete="tel"><input id="f3" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code"><input id="f4" placeholder="Delivery address" autocomplete="street-address"><p class="err" id="er"></p><button class="pill" id="pay">Pay ${fmt(total())} (demo)</button><p class="note">Demo only. No real payment is taken.</p>`;
  $('dr').innerHTML=h;$('x').onclick=()=>drawer(false);
  const on=(id,f)=>{if($(id))$(id).onclick=f};
  on('co',()=>{step='pay';drawer()});on('cont',()=>{drawer(false);step='cart'});
  on('pay',()=>{if(['f1','f2','f3','f4'].some(i=>!$(i).value.trim())){$('er').textContent='Fill in all four fields to place the order.';return}const btn=$('pay');btn.disabled=true;fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('f1').value,phone:$('f2').value,pincode:$('f3').value,address:$('f4').value,items:cart})}).then(async r=>{if(r.status===404)throw Error('Order API not deployed. Please deploy from the project root.');const data=await r.json();if(!r.ok)throw Error(data.error);order=data.id+(data.persisted?'':' (preview only — not stored)');cart={};step='done';drawer()}).catch(e=>{$('er').textContent=e.message;btn.disabled=false})});
- $('dr').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{cart[b.dataset.u]++;drawer()});
+ $('dr').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{cart[b.dataset.u]=Math.min(99,cart[b.dataset.u]+1);drawer()});
  $('dr').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(--cart[b.dataset.d]<=0)delete cart[b.dataset.d];drawer()})}
 $('cartBtn').onclick=()=>{step=step==='done'?'cart':step;drawer($('dr').hidden)};
 $('bk').onclick=()=>drawer(false);
 
- renderStore();setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
+ P.forEach(makeThumb);setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
 </script>
 </body>
 </html>
