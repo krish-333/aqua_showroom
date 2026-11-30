@@ -131,8 +131,16 @@ function tex(k){const c=document.createElement('canvas');c.width=c.height=512;co
 const th={};const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,50,0,64,50,70);g.addColorStop(0,'rgba(255,238,210,.6)');g.addColorStop(1,'rgba(255,238,210,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();const poolMat=new T.MeshBasicMaterial({map:glowT,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.55});
 
 /* ---------- studio (thumbnails + product viewer) ---------- */
-const sr=mkR({preserveDrawingBuffer:true}),ss=new T.Scene(),scam=new T.PerspectiveCamera(30,1,.1,50),piv=new T.Group();
-ss.environment=mkEnv(sr);ss.add(piv);
+let sr;
+const ss=new T.Scene(),scam=new T.PerspectiveCamera(30,1,.1,50),piv=new T.Group();
+ss.add(piv);
+function studioRenderer(){
+  if (!sr) {
+    sr=mkR({preserveDrawingBuffer:true});
+    ss.environment=mkEnv(sr);
+  }
+  return sr;
+}
 (()=>{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#f5f8f8');g.addColorStop(1,'#c9d3d3');x.fillStyle=g;x.fillRect(0,0,2,256);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;ss.background=t})();
 const dl=new T.DirectionalLight(0xffffff,.5);dl.position.set(2,4,5);ss.add(dl);
 let ssz=null;
@@ -140,45 +148,69 @@ function fit(asp){const d=Math.max(ssz.y,ssz.x/asp)*2.3+ssz.z/2;scam.aspect=asp;
 function setStudio(p){piv.clear();piv.rotation.y=0;const g=build(p);const b=new T.Box3().setFromObject(g);ssz=b.getSize(new T.Vector3());g.position.sub(b.getCenter(new T.Vector3()));piv.add(g);
  const sh=new T.Mesh(new T.PlaneGeometry(1,1),shMat);sh.rotation.x=-Math.PI/2;sh.scale.set(ssz.x*1.5+.2,ssz.z*1.6+.2,1);sh.position.y=-ssz.y/2-.003;piv.add(sh)}
 const loading=document.createElement('div');loading.style.cssText='position:fixed;inset:0;background:#192323;color:white;display:grid;place-items:center;z-index:9999;font:18px system-ui';loading.textContent='Loading realistic showroom models…';document.body.append(loading);
-try{for(let i=0;i<P.length;i+=2){await Promise.all(P.slice(i,i+2).map(loadModel));loading.textContent='Loading showroom '+Math.min(i+2,P.length)+' / '+P.length}}catch(e){loading.textContent='Could not load showroom assets. Please reload.';throw e}
-loading.remove();sr.setPixelRatio(1);sr.setSize(192,192);
-function makeThumb(p){if(th[p.id])return;setStudio(p);fit(1);sr.setSize(192,192);sr.render(ss,scam);th[p.id]=sr.domElement.toDataURL('image/jpeg',.78)}
-let vOn=0,rotT=0,drag=0,t0=0;
-function vloop(t){if(!vOn)return;if(drag||Math.abs(rotT-piv.rotation.y)>.001){piv.rotation.y+=(rotT-piv.rotation.y)*.2;sr.render(ss,scam)}requestAnimationFrame(vloop)}
-function viewer(el,p){setStudio(p);const w=el.clientWidth||340,h=Math.round(Math.min(w*.9,440));sr.setPixelRatio(Math.min(devicePixelRatio,1.5));sr.setSize(w,h);fit(w/h);el.appendChild(sr.domElement);
- rotT=0;let sx=0,s0=0;el.onpointerdown=e=>{drag=1;sx=e.clientX;s0=rotT;el.setPointerCapture(e.pointerId)};
- el.onpointermove=e=>{if(drag)rotT=s0+(e.clientX-sx)*.008};
- el.onpointerup=el.onpointercancel=()=>drag=0;t0=performance.now();vOn=1;sr.render(ss,scam);requestAnimationFrame(vloop)}
+try{await Promise.all(P.map(loadModel))}catch(e){loading.textContent='Could not load showroom assets. Please reload.';throw e}
+loading.remove();
+function makeThumb(p){if(th[p.id])return;studioRenderer().setPixelRatio(1);setStudio(p);fit(1);sr.setSize(192,192);sr.render(ss,scam);th[p.id]=sr.domElement.toDataURL('image/jpeg',.78)}
+let vOn=false, viewerFrame=0, rotT=0;
+function drawViewer() {
+  viewerFrame=0;
+  if (!vOn) return;
+  const delta=rotT-piv.rotation.y;
+  piv.rotation.y+=Math.abs(delta)>.001 ? delta*.2 : delta;
+  sr.render(ss,scam);
+  if (Math.abs(rotT-piv.rotation.y)>.001) viewerFrame=requestAnimationFrame(drawViewer);
+}
+function viewer(el,p) {
+  studioRenderer();
+  setStudio(p);
+  const w=el.clientWidth||340,h=Math.round(Math.min(w*.9,440));
+  sr.setPixelRatio(Math.min(devicePixelRatio,1));sr.setSize(w,h);fit(w/h);
+  el.appendChild(sr.domElement);
+  let pointer=null,sx=0,s0=0;
+  el.onpointerdown=event=>{
+    pointer=event.pointerId;sx=event.clientX;s0=rotT;
+    el.setPointerCapture(pointer);
+  };
+  el.onpointermove=event=>{
+    if(event.pointerId!==pointer)return;
+    rotT=s0+(event.clientX-sx)*.008;
+    if(!viewerFrame)viewerFrame=requestAnimationFrame(drawViewer);
+  };
+  el.onpointerup=el.onpointercancel=()=>pointer=null;
+  cancelAnimationFrame(viewerFrame);viewerFrame=0;
+  rotT=0;vOn=true;sr.render(ss,scam);
+}
 
 /* ---------- showroom: a walk-in hall with a wall on each side ---------- */
-const r=mkR({antialias:true}),sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
-const BAY=4.8,HW=3.8,PER=Math.ceil(P.length/2),L=PER*BAY,H=3.7,roots=[],kinds=['marble','wood','marble','wood'];
+const r=mkR({}),sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
+const BAY=2.8,HW=2.65,PER=Math.ceil(P.length/2),L=PER*BAY,H=3.45,hitTargets=[],kinds=['marble','wood','marble','wood'];
 cam.rotation.order='YXZ';
 r.setPixelRatio(Math.min(devicePixelRatio,1));$('showroom').prepend(cv);
 sc.background=new T.Color(0xc9b9a4);sc.fog=new T.Fog(0xc9b9a4,18,55);sc.environment=mkEnv(r);
-sc.add(new T.HemisphereLight(0xfff5e6,0x81786c,.48));
-r.shadowMap.enabled = true;
-r.shadowMap.type = T.PCFSoftShadowMap;
-r.shadowMap.autoUpdate = false;
-r.shadowMap.needsUpdate = true;
-const lamp=new T.PointLight(0xffe4bd,.35,9,2);sc.add(lamp);
+sc.add(new T.HemisphereLight(0xfff5e6,0x81786c,.67));
+const ceilingLight=new T.DirectionalLight(0xffecd2,.48);
+ceilingLight.position.set(-2,5,3);
+sc.add(ceilingLight);
 const std=o=>new T.MeshStandardMaterial(Object.assign({envMapIntensity:.3},o));
 const plane=(w,h,m,x,y,z,rx,ry)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),m);p.position.set(x,y,z);p.rotation.set(rx||0,ry||0,0);sc.add(p);return p};
 const sign=p=>{const c=document.createElement('canvas');c.width=640;c.height=160;const x=c.getContext('2d');x.fillStyle='#111819';x.fillRect(0,0,640,160);x.strokeStyle='#b8a070';x.lineWidth=4;x.strokeRect(6,6,628,148);x.textAlign='center';x.fillStyle='#f2f5f5';x.font='600 40px Jost,Arial,sans-serif';x.fillText(p.n,320,72,600);x.fillStyle='#d9c48a';x.font='500 34px Jost,Arial,sans-serif';x.fillText(fmt(p.p),320,122);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
 const brand=()=>{const c=document.createElement('canvas');c.width=1024;c.height=580;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,580);g.addColorStop(0,'#2b3638');g.addColorStop(1,'#182022');x.fillStyle=g;x.fillRect(0,0,1024,580);x.textAlign='center';x.fillStyle='#f2f5f5';x.font='600 120px Jost,Arial,sans-serif';x.fillText('Aqua Ceramics',512,290);x.fillStyle='#d9c48a';x.fillRect(312,330,400,4);x.fillStyle='#9fb0ae';x.font='400 40px Jost,Arial,sans-serif';x.fillText('Sanitaryware showroom · Vile Parle',512,400);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
-const fm=std({map:tex('floor'),roughness:.48,envMapIntensity:.35});fm.map.repeat.set(2*HW/1.8,(L+6)/1.8);
-plane(2*HW,L+6,fm,0,0,(6-L)/2,-Math.PI/2).receiveShadow=true;
-plane(2*HW,L+6,std({color:0xe6dfd2,roughness:.9}),0,H,(6-L)/2,Math.PI/2);
-plane(2*HW,H,std({color:0x20282a,roughness:.9}),0,H/2,6,0,Math.PI);
+const fm=std({map:tex('floor'),roughness:.48,envMapIntensity:.35});fm.map.repeat.set(2*HW/1.8,(L+2)/1.8);
+plane(2*HW,L+2,fm,0,0,(2-L)/2,-Math.PI/2).receiveShadow=true;
+plane(2*HW,L+2,std({color:0xe6dfd2,roughness:.9}),0,H,(2-L)/2,Math.PI/2);
+plane(2*HW,H,std({color:0x20282a,roughness:.9}),0,H/2,2,0,Math.PI);
 plane(2*HW,H,std({color:0x37403b,roughness:.8}),0,H/2,-L);
 plane(3.4,1.925,new T.MeshBasicMaterial({map:brand()}),0,H/2,-L+.02);
-const led=new T.MeshBasicMaterial({color:0xfff6e6});[-1,1].forEach(s=>plane(.055,L+4,led,s*(HW-.7),H-.01,(2-L)/2,Math.PI/2));
+const led=new T.MeshBasicMaterial({color:0xfff6e6});[-1,1].forEach(s=>plane(.055,L+1.8,led,s*(HW-.7),H-.01,(1.8-L)/2,Math.PI/2));
 const trim=new T.MeshStandardMaterial({color:0x8b7352,metalness:.65,roughness:.35});
-for(let j=0;j<PER;j++)[-1,1].forEach(s=>{const k=kinds[(j+(s>0?1:0))%4],tx=tex(k);if(k==='tile')tx.repeat.set(2,2);
+const wallTextures={marble:tex('marble'),wood:tex('wood')};
+const entranceWall=std({color:0xd4c8b7,roughness:.8});
+for(const side of [-1,1])plane(2,H,entranceWall,side*HW,H/2,1,0,-side*Math.PI/2);
+for(let j=0;j<PER;j++)[-1,1].forEach(s=>{const k=kinds[(j+(s>0?1:0))%4],tx=wallTextures[k];
  plane(BAY-.06,H,std({map:tx,roughness:k==='marble'?.18:k==='wood'?.6:.4,envMapIntensity:k==='marble'?.8:.3}),s*HW,H/2,-(j*BAY+BAY/2),0,s<0?Math.PI/2:-Math.PI/2)});
 for(let j=0;j<=PER;j++)[-1,1].forEach(s=>{const t=new T.Mesh(new T.BoxGeometry(.05,H,.06),trim);t.position.set(s*(HW-.02),H/2,-j*BAY);sc.add(t)});
 // Architectural experience suites: paired fixtures, real-scale mounting and staged materials.
-const stone=std({color:0xc8b7a1,roughness:.65}), walnut=std({map:tex('wood'),roughness:.62}), plaster=std({color:0xe5d8c6,roughness:.85}), brass=trim;
+const stone=std({color:0xc8b7a1,roughness:.65}), walnut=std({map:wallTextures.wood,roughness:.62}), plaster=std({color:0xe5d8c6,roughness:.85}), brass=trim;
 const mirror=new T.MeshStandardMaterial({color:0xe2e1dd,metalness:1,roughness:.09,envMapIntensity:1});
 const glass=new T.MeshPhysicalMaterial({color:0xdbe6e3,transparent:true,opacity:.13,roughness:.1,metalness:.05,depthWrite:false,side:T.DoubleSide});
 const block=(parent,w,h,d,x,y,z,mat)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.receiveShadow=true;parent.add(o);return o};
@@ -190,20 +222,19 @@ const zones = [
 function plaque(title){const c=document.createElement('canvas');c.width=1024;c.height=128;const x=c.getContext('2d');x.fillStyle='#342d25';x.fillRect(0,0,1024,128);x.fillStyle='#e9d7b7';x.font='36px Georgia';x.textAlign='center';x.fillText(title,512,78);return new T.CanvasTexture(c)}
 zones.forEach((zone,j)=>{
  const bz=-(j*BAY+BAY/2);
- const title=new T.Mesh(new T.PlaneGeometry(2.6,.325),new T.MeshBasicMaterial({map:plaque(zone.title)}));title.position.set(0,H-.55,bz-1.7);sc.add(title);
+ const title=new T.Mesh(new T.PlaneGeometry(2.6,.325),new T.MeshBasicMaterial({map:plaque(zone.title)}));title.position.set(0,H-.55,bz-.95);sc.add(title);
  zone.ids.forEach((id,i)=>{
  const p=get(id);if(!p)return;const side=i?1:-1;
  const pv=new T.Group();pv.position.set(side*(HW-.14),0,bz);pv.rotation.y=side<0?Math.PI/2:-Math.PI/2;sc.add(pv);
- block(pv,3.65,3.25,.10,0,1.625,.02,j===1?walnut:stone);
- block(pv,3.7,.08,1.9,0,.04,.95,plaster);
- block(pv,3.7,.07,.08,0,3.25,.12,brass);
- const light=new T.SpotLight(0xffe5c4,2.5,7,Math.PI/5,.75,1.5);light.position.set(side*(HW-1.25),H-.12,bz+.15);light.target.position.set(side*(HW-.4),1,bz);sc.add(light,light.target);
-  light.castShadow=true;
- light.shadow.mapSize.set(512,512);
- light.shadow.bias=-.0004;
- light.shadow.normalBias=.015;
- const fixture=new T.Mesh(new T.CircleGeometry(.085,20),led);fixture.rotation.x=Math.PI/2;fixture.position.copy(light.position);sc.add(fixture);
- const g=build(p);g.position.set(0,p.m,({basin:.19,faucet:.34,tub:.36})[p.t]??.085);g.userData.pid=p.id;g.traverse(o=>{if(o.isMesh)o.castShadow=true});pv.add(g);roots.push(g);
+ block(pv,2.69,3.25,.10,0,1.625,.02,j===1?walnut:stone);
+ block(pv,2.72,.08,1.65,0,.04,.825,plaster);
+ block(pv,2.72,.07,.08,0,3.25,.12,brass);
+ const wash=new T.Mesh(new T.PlaneGeometry(2.55,2.65),poolMat);
+ wash.position.set(0,1.91,.076);pv.add(wash);
+ const fixture=new T.Mesh(new T.CircleGeometry(.085,16),led);
+ fixture.rotation.x=Math.PI/2;fixture.position.set(side*(HW-.85),H-.12,bz);sc.add(fixture);
+ const g=build(p);g.position.set(0,p.m,({basin:.19,faucet:.34,tub:.36})[p.t]??.085);pv.add(g);g.updateWorldMatrix(true,true);
+ hitTargets.push({id:p.id,bounds:new T.Box3().setFromObject(g).expandByScalar(.045)});
  if(p.t==='faucet'||p.t==='basin'){
   block(pv,1.65,.09,.65,0,p.m-.045,.37,stone);
   block(pv,1.5,p.m-.18,.53,0,p.m/2,.35,walnut);
@@ -215,14 +246,15 @@ zones.forEach((zone,j)=>{
  if(p.t==='basin'){block(pv,1.12,.82,.035,0,1.98,.11,brass);block(pv,1.06,.76,.04,0,1.98,.14,mirror)}
  if(p.t==='shower'){block(pv,.025,2.15,1.45,-1.1,1.12,.85,glass);block(pv,.035,.035,1.45,-1.1,2.2,.85,brass)}
  const b=new T.Box3().setFromObject(g),sz=b.getSize(new T.Vector3());const shadow=new T.Mesh(new T.PlaneGeometry(Math.max(.45,sz.z*1.2),Math.max(.45,sz.x*1.2)),shMat);shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.086,.55);pv.add(shadow);
- const label=new T.Mesh(new T.PlaneGeometry(.85,.2125),new T.MeshBasicMaterial({map:sign(p)}));label.position.set(.95,1.23,.16);label.userData.pid=p.id;pv.add(label);roots.push(label);
+ const label=new T.Mesh(new T.PlaneGeometry(.85,.2125),new T.MeshBasicMaterial({map:sign(p)}));label.position.set(.95,1.23,.16);pv.add(label);label.updateWorldMatrix(true,false);
+ hitTargets.push({id:p.id,bounds:new T.Box3().setFromObject(label).expandByScalar(.02)});
  });
 });
 
 let mode = 'showroom', rRun = false, dirty = true;
-const pose = {x:0, z:0.5, yaw:.82, pitch:-.13};
+const pose = {x:0, z:.35, yaw:.93, pitch:-.13};
 try {
-  const saved = JSON.parse(sessionStorage.getItem('jaquarPose'));
+  const saved = JSON.parse(sessionStorage.getItem('jaquarCompactPose'));
   for (const key of Object.keys(pose)) if (Number.isFinite(saved?.[key])) pose[key] = saved[key];
 } catch {}
 const target = {...pose};
@@ -236,11 +268,12 @@ const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden;
 function resize() {
   const width = $('showroom').clientWidth, height = $('showroom').clientHeight;
   if (!width || !height) return;
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(950000 / (width * height))));
   r.setSize(width, height);
   cam.aspect = width / height;
   cam.fov = cam.aspect < 1 ? 78 : 62;
   cam.updateProjectionMatrix();
-  dirty = true;
+  startR();
 }
 let lastFrame = 0;
 function rl(time) {
@@ -256,8 +289,8 @@ function rl(time) {
     held('s','arrowdown') - held('w','arrowup')).normalize();
   velocity.lerp(direction.multiplyScalar(2.25), easing);
   const sin = Math.sin(pose.yaw), cos = Math.cos(pose.yaw);
-  target.x = clamp(target.x + (velocity.x * cos + velocity.y * sin) * seconds, -HW+1.98, HW-1.98);
-  target.z = clamp(target.z + (-velocity.x * sin + velocity.y * cos) * seconds, -L+.45, 3);
+  target.x = clamp(target.x + (velocity.x * cos + velocity.y * sin) * seconds, -HW+1.76, HW-1.76);
+  target.z = clamp(target.z + (-velocity.x * sin + velocity.y * cos) * seconds, -L+.45, 1.5);
   for (const key of Object.keys(pose)) {
     const delta = target[key] - pose[key];
     if (Math.abs(delta) > .0005) {
@@ -268,11 +301,12 @@ function rl(time) {
   if (dirty) {
     cam.position.set(pose.x, 1.6, pose.z);
     cam.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
-    lamp.position.set(pose.x, 2.8, pose.z - 1);
     r.render(sc, cam);
     dirty = false;
   }
-  requestAnimationFrame(rl);
+  const settling = Object.keys(pose).some(key => Math.abs(target[key] - pose[key]) > .0005);
+  if (settling || velocity.lengthSq() > .0001 || (active() && keys.size)) requestAnimationFrame(rl);
+  else rRun = false;
 }
 function startR() {
   dirty = true;
@@ -284,10 +318,11 @@ function startR() {
 function stepWalk(distance) {
   target.x -= Math.sin(target.yaw) * distance;
   target.z -= Math.cos(target.yaw) * distance;
+  startR();
 }
 addEventListener('resize', resize);
-$('prev').onclick = () => target.yaw += .65;
-$('next').onclick = () => target.yaw -= .65;
+$('prev').onclick = () => {target.yaw += .65;startR()};
+$('next').onclick = () => {target.yaw -= .65;startR()};
 $('fwd').onclick = () => stepWalk(.65);
 $('bak').onclick = () => stepWalk(-.65);
 addEventListener('keydown', event => {
@@ -295,6 +330,7 @@ addEventListener('keydown', event => {
   if (!active() || !WALK_KEYS.includes(key) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   keys.add(key);
+  startR();
 });
 addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -302,12 +338,22 @@ cv.addEventListener('wheel', event => {
   event.preventDefault();
   stepWalk(clamp(event.deltaY * .008, -.6, .6));
 }, {passive:false});
-const rc=new T.Raycaster();
-function pick(e){const b=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1),cam);
- const h=rc.intersectObjects(roots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.pid)o=o.parent;return o&&o.userData.pid}
+const rc=new T.Raycaster(), hitPoint=new T.Vector3();
+function pick(event) {
+  const rect=cv.getBoundingClientRect();
+  rc.setFromCamera(new T.Vector2(2*(event.clientX-rect.left)/rect.width-1,
+    1-2*(event.clientY-rect.top)/rect.height),cam);
+  let nearest=Infinity, id=null;
+  for (const target of hitTargets) {
+    if (!rc.ray.intersectBox(target.bounds,hitPoint)) continue;
+    const distance=rc.ray.origin.distanceToSquared(hitPoint);
+    if (distance<nearest) {nearest=distance;id=target.id}
+  }
+  return id;
+}
 let dn=0,mv=0,sx=0,sy=0,sYaw=0,sPitch=0,hv=0;
 cv.onpointerdown=e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;sYaw=target.yaw;sPitch=target.pitch;cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>8)mv=1;if(mv){target.yaw=sYaw+dx*.006;target.pitch=clamp(sPitch+dy*.004,-.7,.55)}}
+cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>8)mv=1;if(mv){target.yaw=sYaw+dx*.006;target.pitch=clamp(sPitch+dy*.004,-.7,.55);startR()}}
  else if(e.pointerType==='mouse'){const n=performance.now();if(n-hv>120){hv=n;cv.style.cursor=pick(e)?'pointer':'grab'}}};
 cv.onpointercancel=()=>dn=0;
 cv.onpointerup=e=>{dn=0;if(!mv){const id=pick(e);if(id)go('product-'+id)}};
@@ -336,9 +382,9 @@ function route(){const h=location.hash.slice(1);
  if(m!==mode)setMode(m);else if(m==='showroom'){resize();startR()}}
 addEventListener('hashchange',route);
 $('mode').onclick=()=>go(mode==='showroom'?'store':'showroom');
-function openP(p){sessionStorage.setItem('jaquarPose',JSON.stringify(pose));Object.assign(target,pose);keys.clear();velocity.set(0,0);vOn=0;$('ov').hidden=false;$('ov').scrollTop=0;
+function openP(p){sessionStorage.setItem('jaquarCompactPose',JSON.stringify(pose));Object.assign(target,pose);keys.clear();velocity.set(0,0);vOn=0;$('ov').hidden=false;$('ov').scrollTop=0;
  $('ov').innerHTML=`<div class="pd"><button class="pill ghost" id="back">← Back to ${mode==='store'?'store':'showroom'}</button><div class="row"><div class="pic"><div id="viewer"></div><p class="note">Drag to turn the product.</p></div><div class="info"><span class="note">${p.rg} · ${CAT[p.t]} · ${p.cn}</span><h1>${p.n}</h1><div class="price" style="font-size:22px">${fmt(p.p)}</div><p>${p.d}</p><ul>${p.s.map(x=>`<li>${x}</li>`).join('')}</ul><div style="display:flex;gap:12px;align-items:center;margin-top:18px"><span class="qty"><button id="m" aria-label="Less">−</button><span id="q">1</span><button id="pl" aria-label="More">+</button></span><button class="pill" id="addp">Add to cart</button></div><p class="note">${p.est?'Demo price, to be replaced with the shop price list.':'Illustrative catalogue price; confirm with retailer.'} ${p.source?`<a href="${p.source}" target="_blank" rel="noopener">Manufacturer catalogue reference</a>`:""}</p><p class="note">Delivery and installation terms to be confirmed by the retailer.</p></div></div></div>`;
- viewer($('viewer'),p);let n=1;
+ makeThumb(p);viewer($('viewer'),p);let n=1;
  $('back').onclick=()=>go(mode);$('m').onclick=()=>{n=Math.max(1,n-1);$('q').textContent=n};$('pl').onclick=()=>{n=Math.min(99,n+1);$('q').textContent=n};
  $('addp').onclick=()=>{add(p.id,n);go(mode)}}
 
@@ -351,7 +397,7 @@ function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('c
  let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">${step==='done'?'Order placed':step==='pay'?'Delivery details':'Your cart'}</h2><button class="pill ghost" id="x">Close</button></div>`;
  if(step==='done')h+=`<p>Thank you. Your demo order <b>${order}</b> is confirmed.</p><p class="note">In the live site the customer pays through Razorpay (UPI, cards, netbanking) and the shop gets the order instantly.</p><button class="pill" id="cont">Continue browsing</button>`;
  else if(!ids.length)h+=`<p style="margin-top:24px">Your cart is empty. Open any product and add it.</p>`;
- else if(step==='cart'){h+=ids.map(id=>{const p=get(id);makeThumb(p);return `<div class="ln"><img src="${th[id]}" alt=""><div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
+ else if(step==='cart'){h+=ids.map(id=>{const p=get(id);if(!vOn)makeThumb(p);return `<div class="ln">${th[id]?`<img src="${th[id]}" alt="">`:'<span></span>'}<div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
   h+=`<div style="display:flex;justify-content:space-between;margin:16px 0;font-weight:600"><span>Total</span><span>${fmt(total())}</span></div><button class="pill" id="co">Checkout</button>`}
  else h+=`<p class="note" style="margin-top:12px">Delivery charges are excluded in this demo.</p><input id="f1" placeholder="Full name" autocomplete="name"><input id="f2" placeholder="Phone number" inputmode="tel" autocomplete="tel"><input id="f3" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code"><input id="f4" placeholder="Delivery address" autocomplete="street-address"><p class="err" id="er"></p><button class="pill" id="pay">Pay ${fmt(total())} (demo)</button><p class="note">Demo only. No real payment is taken.</p>`;
  $('dr').innerHTML=h;$('x').onclick=()=>drawer(false);
@@ -363,7 +409,7 @@ function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('c
 $('cartBtn').onclick=()=>{step=step==='done'?'cart':step;drawer($('dr').hidden)};
 $('bk').onclick=()=>drawer(false);
 
- P.forEach(makeThumb);setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
+ setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
 </script>
 </body>
 </html>
