@@ -77,6 +77,16 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 #mode{min-height:44px}
 .nav{touch-action:manipulation}
 .product-name{padding:0;border:0;background:none;text-align:left}
+#quick-tour{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);color:var(--fg)}
+.tour-inner{max-width:800px;margin:auto;padding:12px 14px 20px}
+.tour-top,.tour-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tour-top p,.tour-nav p{margin:0}
+.tour-top p{font-weight:600}
+#tour-photo{display:block;width:100%;aspect-ratio:1;max-height:63dvh;object-fit:contain;background:#262626;border-radius:14px;margin:12px 0;touch-action:pan-y}
+.tour-nav button{min-width:44px;min-height:44px}
+#tour-product{width:100%;margin-top:10px;min-height:44px}
+#tour-status{margin:8px 0 0}
+#view-tour{position:absolute;left:12px;top:12px;z-index:3}
 </style>
 </head>
 <body>
@@ -87,6 +97,20 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 </header>
 <main>
   <section id="showroom">
+    <section id="quick-tour" aria-label="Showroom photo tour" hidden>
+      <div class="tour-inner">
+        <div class="tour-top"><p>Showroom tour</p><button class="pill ghost" id="try-3d">Open live 3D</button></div>
+        <p class="note" id="tour-status" role="status">Swipe the photo to tour the showroom.</p>
+        <img id="tour-photo" width="760" height="760" alt="">
+        <div class="tour-nav">
+          <button class="pill ghost" id="tour-prev" aria-label="Previous showroom view">‹</button>
+          <p id="tour-caption" aria-live="polite"></p>
+          <button class="pill ghost" id="tour-next" aria-label="Next showroom view">›</button>
+        </div>
+        <button class="pill" id="tour-product" hidden></button>
+      </div>
+    </section>
+    <button class="pill ghost" id="view-tour" hidden>Photo tour</button>
     <div id="showroom-state"><p id="showroom-message" role="status">Loading the showroom…</p><button class="pill" id="retry" hidden>Reload showroom</button></div>
     <div id="walk-stick" aria-hidden="true" hidden><span id="walk-knob"></span></div>
     <div class="pad" hidden><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
@@ -124,6 +148,46 @@ const get = id => P.find(product => product.id === id);
 let mode = 'showroom';
 let showroom;
 const th = {};
+const tourViews = [
+  ['Showroom entrance'],
+  ['Contemporary suite', 'jds-wht-25907n'],
+  ['Contemporary suite', 'ops-wht-15961biufsmtl'],
+  ['Fittings gallery', 'qqt-chr-7011'],
+  ['Fittings gallery', 'hsh-chr-1655'],
+  ['Spa suite', 'jwp-wht-arc190cx'],
+  ['Spa suite', 'orp-chr-10125pm']
+];
+const thumbnail = id => th[id] || '/tour/' + id + '.webp';
+let viewIndex = 0;
+function showTourView(index) {
+  viewIndex = (index + tourViews.length) % tourViews.length;
+  const [title, id] = tourViews[viewIndex];
+  const product = get(id);
+  $('tour-photo').src = '/tour/view-' + viewIndex + '.webp';
+  $('tour-photo').alt = product ? product.n + ' in the ' + title : title;
+  $('tour-caption').textContent = title;
+  $('tour-product').hidden = !product;
+  $('tour-product').textContent = product?.n || '';
+  $('tour-product').onclick = () => go('product-' + id);
+}
+function showPhotoTour(message = 'Swipe the photo to tour the showroom.') {
+  $('tour-status').textContent = message;
+  $('quick-tour').hidden = false;
+  $('view-tour').hidden = true;
+  if (!$('tour-photo').getAttribute('src')) showTourView(viewIndex);
+}
+$('tour-prev').onclick = () => showTourView(viewIndex - 1);
+$('tour-next').onclick = () => showTourView(viewIndex + 1);
+$('view-tour').onclick = () => showPhotoTour();
+let photoTouchStart;
+$('tour-photo').addEventListener('touchstart', event => {
+  photoTouchStart = event.touches[0].clientX;
+}, {passive:true});
+$('tour-photo').addEventListener('touchend', event => {
+  const distance = event.changedTouches[0].clientX - photoTouchStart;
+  if (Math.abs(distance) > 35) showTourView(viewIndex + (distance < 0 ? 1 : -1));
+});
+
 function save(storage, key, value) {
   try { window[storage].setItem(key, value); } catch {}
 }
@@ -334,7 +398,7 @@ let lookPointer = null;
 let viewportWidth = 0, viewportHeight = 0;
 const WALK_KEYS = ['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 const clamp = T.MathUtils.clamp;
-const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden;
+const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden && $('quick-tour').hidden;
 
 function updateResolution(moving) {
   const maxPixels = mobile ? (moving ? 650000 : 1500000) : 1900000;
@@ -360,7 +424,7 @@ function resize() {
 }
 let lastFrame = 0;
 function rl(time) {
-  if (mode !== 'showroom' || !$('ov').hidden) {
+  if (mode !== 'showroom' || !$('ov').hidden || !$('quick-tour').hidden) {
     rRun = false;
     return;
   }
@@ -506,7 +570,7 @@ cv.onlostpointercapture = event => {
 
 cv.addEventListener('webglcontextlost', event => {
   event.preventDefault();
-  showroomStatus('3D is paused. You can still browse products.', true);
+  showPhotoTour('Live 3D paused. Swipe to continue the photo tour.');
 });
 cv.addEventListener('webglcontextrestored', () => {
   showroomStatus('');
@@ -514,7 +578,7 @@ cv.addEventListener('webglcontextrestored', () => {
 });
 return {
   resize,
-  makeThumb,
+  available: () => !r.getContext().isContextLost(),
   showProduct(element, product) {
     if (!models.has(product.id)) return false;
     makeThumb(product);
@@ -541,11 +605,9 @@ try {
     if (get(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99) cart[id] = quantity;
   }
 } catch {}
-function renderStore(){if(!$('store').hidden)P.forEach(product => {
-  try { showroom?.makeThumb(product); } catch {}
-});const cats=['All',...new Set(P.map(p=>CAT[p.t]))];
+function renderStore(){const cats=['All',...new Set(P.map(p=>CAT[p.t]))];
  $('chips').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${c}">${c}</button>`).join('');
- $('grid').innerHTML=P.filter(p=>cat==='All'||CAT[p.t]===cat).map(p=>`<div class="card"><button class="img" ${th[p.id]?"":"hidden"} data-id="${p.id}" aria-label="Open ${p.n}"><img src="${th[p.id]||''}" alt="${p.n}"></button><div class="bd"><h3><button class="product-name" data-id="${p.id}">${p.n}</button></h3><span class="note">${p.cn}</span><span class="price">${fmt(p.p)}</span><button class="pill" data-add="${p.id}">Add to cart</button></div></div>`).join('')}
+ $('grid').innerHTML=P.filter(p=>cat==='All'||CAT[p.t]===cat).map(p=>`<div class="card"><button class="img" data-id="${p.id}" aria-label="Open ${p.n}"><img loading="lazy" src="${thumbnail(p.id)}" alt="${p.n}"></button><div class="bd"><h3><button class="product-name" data-id="${p.id}">${p.n}</button></h3><span class="note">${p.cn}</span><span class="price">${fmt(p.p)}</span><button class="pill" data-add="${p.id}">Add to cart</button></div></div>`).join('')}
 $('chips').onclick=e=>{const c=e.target.closest('.chip');if(c){cat=c.dataset.c;renderStore()}};
 $('grid').onclick=e=>{const a=e.target.closest('[data-add]');if(a){add(a.dataset.add,1);return}const b=e.target.closest('[data-id]');if(b)go('product-'+b.dataset.id)};
 
@@ -563,10 +625,17 @@ function openP(p){showroom?.pause();$('ov').hidden=false;$('ov').scrollTop=0;
  $('ov').innerHTML=`<div class="pd"><button class="pill ghost" id="back">← Back to ${mode==='store'?'store':'showroom'}</button><div class="row"><div class="pic"><div id="viewer"></div><p class="note">Drag to turn the product.</p></div><div class="info"><span class="note">${p.rg} · ${CAT[p.t]} · ${p.cn}</span><h1>${p.n}</h1><div class="price" style="font-size:22px">${fmt(p.p)}</div><p>${p.d}</p><ul>${p.s.map(x=>`<li>${x}</li>`).join('')}</ul><div style="display:flex;gap:12px;align-items:center;margin-top:18px"><span class="qty"><button id="m" aria-label="Less">−</button><span id="q">1</span><button id="pl" aria-label="More">+</button></span><button class="pill" id="addp">Add to cart</button></div><p class="note">${p.est?'Demo price, to be replaced with the shop price list.':'Illustrative catalogue price; confirm with retailer.'} ${p.source?`<a href="${p.source}" target="_blank" rel="noopener">Manufacturer catalogue reference</a>`:""}</p><p class="note">Delivery and installation terms to be confirmed by the retailer.</p></div></div></div>`;
  let n=1;
  const preview = $('viewer');
+ let interactive = false;
  try {
-   preview.parentElement.hidden = !showroom?.showProduct(preview, p);
- } catch {
-   preview.parentElement.hidden = true;
+   interactive = $('quick-tour').hidden && Boolean(showroom?.showProduct(preview, p));
+ } catch {}
+ if (!interactive) {
+   const image = new Image();
+   image.src = thumbnail(p.id);
+   image.alt = p.n;
+   image.style.width = '100%';
+   preview.replaceChildren(image);
+   preview.nextElementSibling.hidden = true;
  }
  $('back').onclick=()=>go(mode);$('m').onclick=()=>{n=Math.max(1,n-1);$('q').textContent=n};$('pl').onclick=()=>{n=Math.min(99,n+1);$('q').textContent=n};
  $('addp').onclick=()=>{add(p.id,n);go(mode)}}
@@ -580,7 +649,7 @@ function drawer(open){save('localStorage', 'aquaCart', JSON.stringify(cart));$('
  let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">${step==='done'?'Order placed':step==='pay'?'Delivery details':'Your cart'}</h2><button class="pill ghost" id="x">Close</button></div>`;
  if(step==='done')h+=`<p>Thank you. Your demo order <b>${order}</b> is confirmed.</p><p class="note">In the live site the customer pays through Razorpay (UPI, cards, netbanking) and the shop gets the order instantly.</p><button class="pill" id="cont">Continue browsing</button>`;
  else if(!ids.length)h+=`<p style="margin-top:24px">Your cart is empty. Open any product and add it.</p>`;
- else if(step==='cart'){h+=ids.map(id=>{const p=get(id);return `<div class="ln">${th[id]?`<img src="${th[id]}" alt="">`:'<span></span>'}<div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
+ else if(step==='cart'){h+=ids.map(id=>{const p=get(id);return `<div class="ln"><img src="${thumbnail(id)}" alt=""><div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
   h+=`<div style="display:flex;justify-content:space-between;margin:16px 0;font-weight:600"><span>Total</span><span>${fmt(total())}</span></div><button class="pill" id="co">Checkout</button>`}
  else h+=`<p class="note" style="margin-top:12px">Delivery charges are excluded in this demo.</p><input id="f1" placeholder="Full name" autocomplete="name"><input id="f2" placeholder="Phone number" inputmode="tel" autocomplete="tel"><input id="f3" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code"><input id="f4" placeholder="Delivery address" autocomplete="street-address"><p class="err" id="er"></p><button class="pill" id="pay">Pay ${fmt(total())} (demo)</button><p class="note">Demo only. No real payment is taken.</p>`;
  $('dr').innerHTML=h;$('x').onclick=()=>drawer(false);
@@ -597,15 +666,33 @@ try { lastMode = sessionStorage.getItem('aquaMode'); } catch {}
 setMode(lastMode === 'store' ? 'store' : 'showroom');
 drawer(false);
 route();
-initShowroom().then(scene => {
-  showroom = scene;
-  showroomStatus('');
-  if (mode === 'showroom') showroom.resize();
-  else renderStore();
-}).catch(error => {
-  console.error('Showroom startup failed', error);
-  showroomStatus('3D could not start. You can still browse products.', true);
-});
+let loading3d = false;
+async function openLiveShowroom() {
+  if (loading3d) return;
+  loading3d = true;
+  $('try-3d').disabled = true;
+  $('try-3d').textContent = 'Loading live 3D…';
+  $('retry').hidden = true;
+  try {
+    if (!showroom) showroom = await initShowroom();
+    if (!showroom.available()) throw new Error('WebGL context unavailable');
+    $('quick-tour').hidden = true;
+    $('view-tour').hidden = false;
+    showroomStatus('');
+    if (mode === 'showroom') showroom.resize();
+    else renderStore();
+  } catch (error) {
+    console.warn('Showroom startup failed', error);
+    showPhotoTour('Live 3D could not load. Swipe to continue the photo tour.');
+  } finally {
+    loading3d = false;
+    $('try-3d').disabled = false;
+    $('try-3d').textContent = 'Open live 3D';
+  }
+}
+$('try-3d').onclick = openLiveShowroom;
+if (matchMedia('(pointer: coarse)').matches) showPhotoTour();
+else openLiveShowroom();
 </script>
 </body>
 </html>
