@@ -84,7 +84,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 .tour-top p{font-weight:600}
 #tour-photo{display:block;width:100%;aspect-ratio:1;max-height:63dvh;object-fit:contain;background:#262626;border-radius:14px;margin:12px 0;touch-action:pan-y}
 .tour-nav button{min-width:44px;min-height:44px}
-#tour-product{width:100%;margin-top:10px;min-height:44px}
+#tour-product{width:100%;margin-top:10px;min-height:44px;touch-action:manipulation}
 #tour-status{margin:8px 0 0}
 #view-tour{position:absolute;left:12px;top:12px;z-index:3}
 </style>
@@ -101,13 +101,13 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
       <div class="tour-inner">
         <div class="tour-top"><p>Showroom tour</p><button class="pill ghost" id="try-3d">Open live 3D</button></div>
         <p class="note" id="tour-status" role="status">Swipe the photo to tour the showroom.</p>
+        <button class="pill" id="tour-product" hidden></button>
         <img id="tour-photo" width="760" height="760" alt="">
         <div class="tour-nav">
           <button class="pill ghost" id="tour-prev" aria-label="Previous showroom view">‹</button>
           <p id="tour-caption" aria-live="polite"></p>
           <button class="pill ghost" id="tour-next" aria-label="Next showroom view">›</button>
         </div>
-        <button class="pill" id="tour-product" hidden></button>
       </div>
     </section>
     <button class="pill ghost" id="view-tour" hidden>Photo tour</button>
@@ -168,11 +168,16 @@ function showTourView(index) {
   $('tour-caption').textContent = title;
   $('tour-product').hidden = !product;
   $('tour-product').textContent = product?.n || '';
-  $('tour-product').onclick = () => go('product-' + id);
+  const openProduct = () => go('product-' + id);
+  $('tour-product').onclick = openProduct;
+  $('tour-product').onpointerup = event => {
+    if (event.pointerType === 'touch') openProduct();
+  };
 }
 function showPhotoTour(message = 'Swipe the photo to tour the showroom.') {
   $('tour-status').textContent = message;
   $('quick-tour').hidden = false;
+  $('showroom-state').hidden = true;
   $('view-tour').hidden = true;
   if (!$('tour-photo').getAttribute('src')) showTourView(viewIndex);
 }
