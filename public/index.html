@@ -59,11 +59,18 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 .bk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25}
 
 :root{--bg:#f7f5f0;--fg:#242722;--mut:#676c63;--card:#fffdf8;--line:#dedbd1;--acc:#304e42;--accfg:#fff;color-scheme:light}header{padding:16px 28px;gap:14px}.logo{font-size:24px;letter-spacing:-.8px}.logo small{letter-spacing:1.4px;text-transform:uppercase;font-size:10px}.pill{padding:10px 18px}.card{border-radius:16px}.pd{padding-top:20px}.pd h1{font-size:38px;line-height:1.15}.hint{bottom:18px}.pad{bottom:66px}.intro{position:absolute;top:22px;left:24px;z-index:2;background:#fffdf2ed;color:#26372d;padding:18px 22px;border-radius:12px;max-width:310px;pointer-events:none}.intro small{letter-spacing:2px;font-size:10px}.intro h2{font-size:24px;line-height:1.1;margin:8px 0}.intro p{font-size:12px;margin:0}.jump{position:absolute;right:18px;top:22px;z-index:3;display:grid;gap:7px}.jump button{background:#fffdf2ed;border:0;border-radius:8px;padding:8px 12px;color:#26372d;text-align:left}.jump button:hover{background:white}@media(max-width:650px){header{padding:10px;gap:5px}.logo{font-size:17px}.logo small{font-size:8px}.pill{padding:7px 10px;font-size:12px}.intro{left:10px;top:10px;max-width:170px;padding:10px}.intro h2{font-size:17px}.intro p{display:none}.jump{right:10px;top:10px}.jump button{font-size:11px;padding:6px}.pd h1{font-size:28px}}
+#walk-stick{display:none;position:absolute;left:max(16px,env(safe-area-inset-left));bottom:64px;z-index:3;width:96px;height:96px;border-radius:50%;border:1px solid #fff8;background:#14251e80;color:white;touch-action:none;user-select:none}
+#walk-knob{position:absolute;top:28px;left:28px;width:38px;height:38px;border:1px solid white;border-radius:50%;background:#fffdf2df;pointer-events:none}
 .hint .touch-help{display:none}
-@media(max-width:650px){
-  .hint{width:max-content;max-width:calc(100% - 24px);bottom:max(14px,env(safe-area-inset-bottom));font-size:12px}
+@media(pointer:coarse){
+  #walk-stick{display:block}
+  .pad{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;gap:4px}
+  .pad .nav{width:40px;height:40px}
   .hint .keyboard-help{display:none}
   .hint .touch-help{display:inline}
+}
+@media(max-width:650px){
+  .hint{width:max-content;max-width:calc(100% - 24px);bottom:max(14px,env(safe-area-inset-bottom));font-size:12px}
   .pad{bottom:calc(59px + env(safe-area-inset-bottom))}
 }
 #showroom-state{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;color:white}
@@ -81,8 +88,9 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <main>
   <section id="showroom">
     <div id="showroom-state"><p id="showroom-message" role="status">Loading the showroom…</p><button class="pill" id="retry" hidden>Reload showroom</button></div>
+    <div id="walk-stick" aria-hidden="true" hidden><span id="walk-knob"></span></div>
     <div class="pad" hidden><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
-    <div class="hint" hidden><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag to look. Use arrows to move. Tap a product.</span></div>
+    <div class="hint" hidden><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag the circle to walk. Swipe the scene to look. Tap a product.</span></div>
   </section>
   <section id="store" hidden><div class="chips" id="chips"></div><div class="grid" id="grid"></div></section>
 </main>
@@ -98,7 +106,7 @@ function showroomStatus(message, retry = false) {
   $('showroom-message').textContent = message;
   $('showroom-state').hidden = !message;
   $('retry').hidden = !retry;
-  document.querySelectorAll('#showroom .pad, #showroom .hint').forEach(control => {
+  document.querySelectorAll('#walk-stick, #showroom .pad, #showroom .hint').forEach(control => {
     control.hidden = Boolean(message);
   });
 }
@@ -318,14 +326,32 @@ const target = {...pose};
 const keys = new Set();
 const velocity = new T.Vector2();
 const direction = new T.Vector2();
+const touchDirection = new T.Vector2();
+const stick = $('walk-stick');
+const knob = $('walk-knob');
+let walkPointer = null;
+let lookPointer = null;
+let viewportWidth = 0, viewportHeight = 0;
 const WALK_KEYS = ['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 const clamp = T.MathUtils.clamp;
 const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden;
 
+function updateResolution(moving) {
+  const maxPixels = mobile ? (moving ? 650000 : 1500000) : 1900000;
+  const ratio = Math.min(devicePixelRatio || 1, mobile && moving ? 1.35 : 2,
+    Math.sqrt(maxPixels / (viewportWidth * viewportHeight)));
+  if (r.getPixelRatio() !== ratio) {
+    r.setPixelRatio(ratio);
+    dirty = true;
+  }
+}
+
 function resize() {
   const width = $('showroom').clientWidth, height = $('showroom').clientHeight;
   if (!width || !height) return;
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1, Math.sqrt((mobile ? 420000 : 950000) / (width * height))));
+  viewportWidth = width;
+  viewportHeight = height;
+  updateResolution(false);
   r.setSize(width, height);
   cam.aspect = width / height;
   cam.fov = cam.aspect < 1 ? 78 : 62;
@@ -343,7 +369,9 @@ function rl(time) {
   const easing = 1 - Math.exp(-14 * seconds);
   const held = (letter, arrow) => Number(active() && (keys.has(letter) || keys.has(arrow)));
   direction.set(held('d','arrowright') - held('a','arrowleft'),
-    held('s','arrowdown') - held('w','arrowup')).normalize();
+    held('s','arrowdown') - held('w','arrowup'));
+  if (active()) direction.add(touchDirection);
+  direction.clampLength(0, 1);
   velocity.lerp(direction.multiplyScalar(2.25), easing);
   const sin = Math.sin(pose.yaw), cos = Math.cos(pose.yaw);
   target.x = clamp(target.x + (velocity.x * cos + velocity.y * sin) * seconds, -HW+1.76, HW-1.76);
@@ -355,14 +383,17 @@ function rl(time) {
       dirty = true;
     }
   }
+  const settling = Object.keys(pose).some(key => Math.abs(target[key] - pose[key]) > .0005);
+  const moving = settling || velocity.lengthSq() > .0001 ||
+    (active() && (keys.size || touchDirection.lengthSq()));
+  updateResolution(Boolean(moving || lookPointer !== null));
   if (dirty) {
     cam.position.set(pose.x, 1.6, pose.z);
     cam.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
     r.render(sc, cam);
     dirty = false;
   }
-  const settling = Object.keys(pose).some(key => Math.abs(target[key] - pose[key]) > .0005);
-  if (settling || velocity.lengthSq() > .0001 || (active() && keys.size)) requestAnimationFrame(rl);
+  if (moving) requestAnimationFrame(rl);
   else rRun = false;
 }
 function startR() {
@@ -408,12 +439,70 @@ function pick(event) {
   }
   return id;
 }
-let dn=0,mv=0,sx=0,sy=0,sYaw=0,sPitch=0,hv=0;
-cv.onpointerdown=e=>{dn=1;mv=0;sx=e.clientX;sy=e.clientY;sYaw=target.yaw;sPitch=target.pitch;cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>8)mv=1;if(mv){target.yaw=sYaw+dx*.006;target.pitch=clamp(sPitch+dy*.004,-.7,.55);startR()}}
- else if(e.pointerType==='mouse'){const n=performance.now();if(n-hv>120){hv=n;cv.style.cursor=pick(e)?'pointer':'grab'}}};
-cv.onpointercancel=()=>dn=0;
-cv.onpointerup=e=>{dn=0;if(!mv){const id=pick(e);if(id)go('product-'+id)}};
+function steer(event) {
+  if (event.pointerId !== walkPointer) return;
+  const bounds = stick.getBoundingClientRect();
+  touchDirection.set(event.clientX - bounds.left - bounds.width / 2,
+    event.clientY - bounds.top - bounds.height / 2).divideScalar(32).clampLength(0, 1);
+  if (touchDirection.lengthSq() < .025) touchDirection.set(0, 0);
+  knob.style.transform = 'translate(' + touchDirection.x * 28 + 'px,' + touchDirection.y * 28 + 'px)';
+  startR();
+}
+function stopWalking() {
+  walkPointer = null;
+  touchDirection.set(0, 0);
+  knob.style.transform = '';
+}
+stick.onpointerdown = event => {
+  if (!active() || walkPointer !== null) return;
+  walkPointer = event.pointerId;
+  stick.setPointerCapture(walkPointer);
+  steer(event);
+};
+stick.onpointermove = steer;
+stick.onlostpointercapture = event => {
+  if (event.pointerId === walkPointer) stopWalking();
+};
+addEventListener('blur', stopWalking);
+
+let moved, sx, sy, sYaw, sPitch, hoverAt = 0;
+cv.onpointerdown = event => {
+  if (!active() || lookPointer !== null) return;
+  lookPointer = event.pointerId;
+  moved = false;
+  sx = event.clientX;
+  sy = event.clientY;
+  sYaw = target.yaw;
+  sPitch = target.pitch;
+  cv.setPointerCapture(lookPointer);
+};
+cv.onpointermove = event => {
+  if (event.pointerId === lookPointer) {
+    const dx = event.clientX - sx, dy = event.clientY - sy;
+    moved = moved || Math.abs(dx) + Math.abs(dy) > 8;
+    if (!moved) return;
+    target.yaw = sYaw + dx * .006;
+    target.pitch = clamp(sPitch + dy * .004, -.7, .55);
+    startR();
+  } else if (event.pointerType === 'mouse' && performance.now() - hoverAt > 120) {
+    hoverAt = performance.now();
+    cv.style.cursor = pick(event) ? 'pointer' : 'grab';
+  }
+};
+cv.onpointerup = event => {
+  if (event.pointerId !== lookPointer) return;
+  lookPointer = null;
+  startR();
+  if (!moved) {
+    const id = pick(event);
+    if (id) go('product-' + id);
+  }
+};
+cv.onlostpointercapture = event => {
+  if (event.pointerId !== lookPointer) return;
+  lookPointer = null;
+  startR();
+};
 
 cv.addEventListener('webglcontextlost', event => {
   event.preventDefault();
@@ -434,6 +523,7 @@ return {
   },
   closeProduct() { vOn = false; },
   pause() {
+    stopWalking();
     save('sessionStorage', 'jaquarCompactPose', JSON.stringify(pose));
     Object.assign(target, pose);
     keys.clear();
