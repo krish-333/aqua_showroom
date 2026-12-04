@@ -1,1 +1,6 @@
-{"framework":null,"buildCommand":null,"outputDirectory":"public","installCommand":"npm install"}
+{
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "installCommand": "npm ci"
+}

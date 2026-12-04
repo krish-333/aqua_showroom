@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aqua Ceramics – Virtual Showroom (Demo)</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#f2f4f4;--fg:#16201f;--mut:#5d6b6a;--card:#fff;--line:#dbe2e1;--acc:#0b5d63;--accfg:#fff;
 color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -14,7 +13,7 @@ color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-to
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.5 Jost,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;height:100%;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.5 Jost,system-ui,-apple-system,"Segoe UI",sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
@@ -67,6 +66,10 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
   .hint .touch-help{display:inline}
   .pad{bottom:calc(59px + env(safe-area-inset-bottom))}
 }
+#showroom-state{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;color:white}
+#mode{min-height:44px}
+.nav{touch-action:manipulation}
+.product-name{padding:0;border:0;background:none;text-align:left}
 </style>
 </head>
 <body>
@@ -77,8 +80,9 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 </header>
 <main>
   <section id="showroom">
-    <div class="pad"><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
-    <div class="hint"><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag to look. Use arrows to move. Tap a product.</span></div>
+    <div id="showroom-state"><p id="showroom-message" role="status">Loading the showroom…</p><button class="pill" id="retry" hidden>Reload showroom</button></div>
+    <div class="pad" hidden><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
+    <div class="hint" hidden><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag to look. Use arrows to move. Tap a product.</span></div>
   </section>
   <section id="store" hidden><div class="chips" id="chips"></div><div class="grid" id="grid"></div></section>
 </main>
@@ -86,20 +90,70 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <div class="bk" id="bk" hidden></div>
 <aside class="dr" id="dr" hidden></aside>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.24.0/meshopt_decoder.js"></script>
 <script type="module">
-const T=THREE,$=id=>document.getElementById(id),fmt=n=>'₹'+n.toLocaleString('en-IN');
+const $=id=>document.getElementById(id),fmt=n=>'₹'+n.toLocaleString('en-IN');
 const CAT={vanity:'Vanities',wc:'Toilets',bidet:'Bidets',basin:'Basins',vessel:'Basins',urinal:'Urinals',"faucet":"Faucets","shower":"Showers","cloud":"Cloud Showers","heater":"Water Heaters","wellness":"Innovative Wellness Solutions","whirlpool":"Whirlpool Bathtubs","tub":"Bath Tubs","spa":"Spas","sauna":"Saunas","enclosure":"Shower Enclosure","steam":"Steam Bath Solutions","panel":"Shower Panels","flush":"Flushing Systems","accessory":"Accessories","diverter":"Diverters & Shower Valves","thermo":"Thermostatic Mixers","light":"Lighting"};
-const response = await fetch('/api/products');
-if (!response.ok) throw new Error('Catalogue unavailable');
-const P = await response.json();
+$('retry').onclick = () => location.reload();
+function showroomStatus(message, retry = false) {
+  $('showroom-message').textContent = message;
+  $('showroom-state').hidden = !message;
+  $('retry').hidden = !retry;
+  document.querySelectorAll('#showroom .pad, #showroom .hint').forEach(control => {
+    control.hidden = Boolean(message);
+  });
+}
+let P;
+try {
+  const response = await fetch('/api/products');
+  if (!response.ok) throw new Error('Catalogue unavailable');
+  P = await response.json();
+} catch (error) {
+  showroomStatus('The catalogue could not load. Check your connection and reload.', true);
+  throw error;
+}
 const get = id => P.find(product => product.id === id);
 
+let mode = 'showroom';
+let showroom;
+const th = {};
+function save(storage, key, value) {
+  try { window[storage].setItem(key, value); } catch {}
+}
+function loadScript(path) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const timeout = setTimeout(() => {
+      script.remove();
+      reject(new Error('Timed out loading ' + path));
+    }, 12000);
+    script.src = path;
+    script.onload = () => { clearTimeout(timeout); resolve(); };
+    script.onerror = () => { clearTimeout(timeout); reject(new Error('Could not load ' + path)); };
+    document.head.append(script);
+  });
+}
+async function initShowroom() {
+await loadScript('/vendor/three.min.js');
+await Promise.all([
+  loadScript('/vendor/GLTFLoader.js'),
+  loadScript('/vendor/meshopt_decoder.js')
+]);
+const T = window.THREE;
+const mobile = matchMedia('(pointer: coarse)').matches;
 const models = new Map();
-const loader = new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const loader = new T.GLTFLoader().setMeshoptDecoder(window.MeshoptDecoder);
 async function loadModel(product) {
-  const { scene } = await loader.loadAsync('/models/' + product.id + '.glb');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  let bytes;
+  try {
+    const response = await fetch('/models/' + product.id + '.glb', { signal: controller.signal });
+    if (!response.ok) throw new Error('Model request returned ' + response.status);
+    bytes = await response.arrayBuffer();
+  } finally {
+    clearTimeout(timeout);
+  }
+  const { scene } = await new Promise((resolve, reject) => loader.parse(bytes, '/models/', resolve, reject));
   if (product.t === 'tub') scene.rotation.y = Math.PI / 2;
   const bounds = new T.Box3().setFromObject(scene);
   if (bounds.isEmpty()) throw new Error('Empty model ' + product.id);
@@ -128,7 +182,7 @@ function tex(k){const c=document.createElement('canvas');c.width=c.height=512;co
  else if(k==='tile'){x.fillStyle='#d4dcdb';x.fillRect(0,0,512,512);nz(3000);grid(128,'#a9b4b3',2)}
  else{x.fillStyle='#cbcfce';x.fillRect(0,0,512,512);nz(6000);grid(256,'#8e9796',3)}
  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
-const th={};const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,50,0,64,50,70);g.addColorStop(0,'rgba(255,238,210,.6)');g.addColorStop(1,'rgba(255,238,210,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();const poolMat=new T.MeshBasicMaterial({map:glowT,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.55});
+const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,50,0,64,50,70);g.addColorStop(0,'rgba(255,238,210,.6)');g.addColorStop(1,'rgba(255,238,210,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();const poolMat=new T.MeshBasicMaterial({map:glowT,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.55});
 
 /* ---------- studio (thumbnails + product viewer) ---------- */
 let sr;
@@ -147,10 +201,13 @@ let ssz=null;
 function fit(asp){const d=Math.max(ssz.y,ssz.x/asp)*2.3+ssz.z/2;scam.aspect=asp;scam.position.set(d*.48,ssz.y*.5,d);scam.lookAt(0,0,0);scam.updateProjectionMatrix()}
 function setStudio(p){piv.clear();piv.rotation.y=0;const g=build(p);const b=new T.Box3().setFromObject(g);ssz=b.getSize(new T.Vector3());g.position.sub(b.getCenter(new T.Vector3()));piv.add(g);
  const sh=new T.Mesh(new T.PlaneGeometry(1,1),shMat);sh.rotation.x=-Math.PI/2;sh.scale.set(ssz.x*1.5+.2,ssz.z*1.6+.2,1);sh.position.y=-ssz.y/2-.003;piv.add(sh)}
-const loading=document.createElement('div');loading.style.cssText='position:fixed;inset:0;background:#192323;color:white;display:grid;place-items:center;z-index:9999;font:18px system-ui';loading.textContent='Loading realistic showroom models…';document.body.append(loading);
-try{await Promise.all(P.map(loadModel))}catch(e){loading.textContent='Could not load showroom assets. Please reload.';throw e}
-loading.remove();
-function makeThumb(p){if(th[p.id])return;studioRenderer().setPixelRatio(1);setStudio(p);fit(1);sr.setSize(192,192);sr.render(ss,scam);th[p.id]=sr.domElement.toDataURL('image/jpeg',.78)}
+const r = mkR({ powerPreference: mobile ? 'low-power' : 'default' });
+await Promise.all(P.map(async product => {
+  try { await loadModel(product); }
+  catch (error) { console.warn('Model unavailable:', product.id, error); }
+}));
+if (!models.size) throw new Error('No showroom models loaded');
+function makeThumb(p){if(th[p.id] || !models.has(p.id))return;studioRenderer().setPixelRatio(1);setStudio(p);fit(1);sr.setSize(192,192);sr.render(ss,scam);th[p.id]=sr.domElement.toDataURL('image/jpeg',.78)}
 let vOn=false, viewerFrame=0, rotT=0;
 function drawViewer() {
   viewerFrame=0;
@@ -182,7 +239,7 @@ function viewer(el,p) {
 }
 
 /* ---------- showroom: a walk-in hall with a wall on each side ---------- */
-const r=mkR({}),sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(62,1.6,.1,60),cv=r.domElement;
 const BAY=2.8,HW=2.65,PER=Math.ceil(P.length/2),L=PER*BAY,H=3.45,hitTargets=[],kinds=['marble','wood','marble','wood'];
 cam.rotation.order='YXZ';
 r.setPixelRatio(Math.min(devicePixelRatio,1));$('showroom').prepend(cv);
@@ -224,7 +281,7 @@ zones.forEach((zone,j)=>{
  const bz=-(j*BAY+BAY/2);
  const title=new T.Mesh(new T.PlaneGeometry(2.6,.325),new T.MeshBasicMaterial({map:plaque(zone.title)}));title.position.set(0,H-.55,bz-.95);sc.add(title);
  zone.ids.forEach((id,i)=>{
- const p=get(id);if(!p)return;const side=i?1:-1;
+ const p=get(id);if(!p || !models.has(id))return;const side=i?1:-1;
  const pv=new T.Group();pv.position.set(side*(HW-.14),0,bz);pv.rotation.y=side<0?Math.PI/2:-Math.PI/2;sc.add(pv);
  block(pv,2.69,3.25,.10,0,1.625,.02,j===1?walnut:stone);
  block(pv,2.72,.08,1.65,0,.04,.825,plaster);
@@ -251,7 +308,7 @@ zones.forEach((zone,j)=>{
  });
 });
 
-let mode = 'showroom', rRun = false, dirty = true;
+let rRun = false, dirty = true;
 const pose = {x:0, z:.35, yaw:.93, pitch:-.13};
 try {
   const saved = JSON.parse(sessionStorage.getItem('jaquarCompactPose'));
@@ -268,7 +325,7 @@ const active = () => mode === 'showroom' && $('ov').hidden && $('dr').hidden;
 function resize() {
   const width = $('showroom').clientWidth, height = $('showroom').clientHeight;
   if (!width || !height) return;
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(950000 / (width * height))));
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1, Math.sqrt((mobile ? 420000 : 950000) / (width * height))));
   r.setSize(width, height);
   cam.aspect = width / height;
   cam.fov = cam.aspect < 1 ? 78 : 62;
@@ -358,6 +415,34 @@ cv.onpointermove=e=>{if(dn){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx
 cv.onpointercancel=()=>dn=0;
 cv.onpointerup=e=>{dn=0;if(!mv){const id=pick(e);if(id)go('product-'+id)}};
 
+cv.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  showroomStatus('3D is paused. You can still browse products.', true);
+});
+cv.addEventListener('webglcontextrestored', () => {
+  showroomStatus('');
+  startR();
+});
+return {
+  resize,
+  makeThumb,
+  showProduct(element, product) {
+    if (!models.has(product.id)) return false;
+    makeThumb(product);
+    viewer(element, product);
+    return true;
+  },
+  closeProduct() { vOn = false; },
+  pause() {
+    save('sessionStorage', 'jaquarCompactPose', JSON.stringify(pose));
+    Object.assign(target, pose);
+    keys.clear();
+    velocity.set(0, 0);
+    vOn = false;
+  }
+};
+}
+
 /* ---------- store ---------- */
 let cat='All', cart={}, step='cart', order='';
 try {
@@ -366,25 +451,33 @@ try {
     if (get(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99) cart[id] = quantity;
   }
 } catch {}
-function renderStore(){if(!$('store').hidden)P.forEach(makeThumb);const cats=['All',...new Set(P.map(p=>CAT[p.t]))];
+function renderStore(){if(!$('store').hidden)P.forEach(product => {
+  try { showroom?.makeThumb(product); } catch {}
+});const cats=['All',...new Set(P.map(p=>CAT[p.t]))];
  $('chips').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${c}">${c}</button>`).join('');
- $('grid').innerHTML=P.filter(p=>cat==='All'||CAT[p.t]===cat).map(p=>`<div class="card"><button class="img" data-id="${p.id}" aria-label="Open ${p.n}"><img src="${th[p.id]}" alt="${p.n}"></button><div class="bd"><h3>${p.n}</h3><span class="note">${p.cn}</span><span class="price">${fmt(p.p)}</span><button class="pill" data-add="${p.id}">Add to cart</button></div></div>`).join('')}
+ $('grid').innerHTML=P.filter(p=>cat==='All'||CAT[p.t]===cat).map(p=>`<div class="card"><button class="img" ${th[p.id]?"":"hidden"} data-id="${p.id}" aria-label="Open ${p.n}"><img src="${th[p.id]||''}" alt="${p.n}"></button><div class="bd"><h3><button class="product-name" data-id="${p.id}">${p.n}</button></h3><span class="note">${p.cn}</span><span class="price">${fmt(p.p)}</span><button class="pill" data-add="${p.id}">Add to cart</button></div></div>`).join('')}
 $('chips').onclick=e=>{const c=e.target.closest('.chip');if(c){cat=c.dataset.c;renderStore()}};
 $('grid').onclick=e=>{const a=e.target.closest('[data-add]');if(a){add(a.dataset.add,1);return}const b=e.target.closest('[data-id]');if(b)go('product-'+b.dataset.id)};
 
 /* ---------- routing: #showroom, #store, #product-<id> ---------- */
-const go=h=>{sessionStorage.setItem('aquaMode',mode);location.hash=h};
+const go=h=>{save('sessionStorage', 'aquaMode', mode);location.hash=h};
 function setMode(m){mode=m;$('showroom').hidden=m!=='showroom';$('store').hidden=m!=='store';
- $('mode').textContent=m==='showroom'?'Browse products':'Enter the showroom';if(m==='showroom'){resize();startR()}else renderStore()}
+ $('mode').textContent=m==='showroom'?'Browse products':'Enter the showroom';if(m==='showroom')showroom?.resize();else renderStore()}
 function route(){const h=location.hash.slice(1);
  if(h.startsWith('product-')){const p=get(h.slice(8));if(p){openP(p);return}}
- vOn=0;$('ov').hidden=true;const m=h==='store'?'store':'showroom';
- if(m!==mode)setMode(m);else if(m==='showroom'){resize();startR()}}
+ showroom?.closeProduct();$('ov').hidden=true;const m=h==='store'?'store':'showroom';
+ if(m!==mode)setMode(m);else if(m==='showroom')showroom?.resize()}
 addEventListener('hashchange',route);
 $('mode').onclick=()=>go(mode==='showroom'?'store':'showroom');
-function openP(p){sessionStorage.setItem('jaquarCompactPose',JSON.stringify(pose));Object.assign(target,pose);keys.clear();velocity.set(0,0);vOn=0;$('ov').hidden=false;$('ov').scrollTop=0;
+function openP(p){showroom?.pause();$('ov').hidden=false;$('ov').scrollTop=0;
  $('ov').innerHTML=`<div class="pd"><button class="pill ghost" id="back">← Back to ${mode==='store'?'store':'showroom'}</button><div class="row"><div class="pic"><div id="viewer"></div><p class="note">Drag to turn the product.</p></div><div class="info"><span class="note">${p.rg} · ${CAT[p.t]} · ${p.cn}</span><h1>${p.n}</h1><div class="price" style="font-size:22px">${fmt(p.p)}</div><p>${p.d}</p><ul>${p.s.map(x=>`<li>${x}</li>`).join('')}</ul><div style="display:flex;gap:12px;align-items:center;margin-top:18px"><span class="qty"><button id="m" aria-label="Less">−</button><span id="q">1</span><button id="pl" aria-label="More">+</button></span><button class="pill" id="addp">Add to cart</button></div><p class="note">${p.est?'Demo price, to be replaced with the shop price list.':'Illustrative catalogue price; confirm with retailer.'} ${p.source?`<a href="${p.source}" target="_blank" rel="noopener">Manufacturer catalogue reference</a>`:""}</p><p class="note">Delivery and installation terms to be confirmed by the retailer.</p></div></div></div>`;
- makeThumb(p);viewer($('viewer'),p);let n=1;
+ let n=1;
+ const preview = $('viewer');
+ try {
+   preview.parentElement.hidden = !showroom?.showProduct(preview, p);
+ } catch {
+   preview.parentElement.hidden = true;
+ }
  $('back').onclick=()=>go(mode);$('m').onclick=()=>{n=Math.max(1,n-1);$('q').textContent=n};$('pl').onclick=()=>{n=Math.min(99,n+1);$('q').textContent=n};
  $('addp').onclick=()=>{add(p.id,n);go(mode)}}
 
@@ -392,12 +485,12 @@ function openP(p){sessionStorage.setItem('jaquarCompactPose',JSON.stringify(pose
 Object.keys(cart).forEach(id=>{if(!get(id))delete cart[id]});
 const count=()=>Object.values(cart).reduce((a,b)=>a+b,0),total=()=>Object.entries(cart).reduce((a,[k,v])=>a+get(k).p*v,0);
 function add(id,n){cart[id]=Math.min(99,(cart[id]||0)+n);step='cart';drawer(true)}
-function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('cartBtn').textContent=`Cart (${count()})`;if(open!==undefined){$('dr').hidden=!open;$('bk').hidden=!open}if($('dr').hidden)return;
+function drawer(open){save('localStorage', 'aquaCart', JSON.stringify(cart));$('cartBtn').textContent=`Cart (${count()})`;if(open!==undefined){$('dr').hidden=!open;$('bk').hidden=!open}if($('dr').hidden)return;
  const ids=Object.keys(cart);
  let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">${step==='done'?'Order placed':step==='pay'?'Delivery details':'Your cart'}</h2><button class="pill ghost" id="x">Close</button></div>`;
  if(step==='done')h+=`<p>Thank you. Your demo order <b>${order}</b> is confirmed.</p><p class="note">In the live site the customer pays through Razorpay (UPI, cards, netbanking) and the shop gets the order instantly.</p><button class="pill" id="cont">Continue browsing</button>`;
  else if(!ids.length)h+=`<p style="margin-top:24px">Your cart is empty. Open any product and add it.</p>`;
- else if(step==='cart'){h+=ids.map(id=>{const p=get(id);if(!vOn)makeThumb(p);return `<div class="ln">${th[id]?`<img src="${th[id]}" alt="">`:'<span></span>'}<div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
+ else if(step==='cart'){h+=ids.map(id=>{const p=get(id);return `<div class="ln">${th[id]?`<img src="${th[id]}" alt="">`:'<span></span>'}<div><div>${p.n}</div><div class="note">${fmt(p.p)}</div></div><span class="qty"><button data-d="${id}" aria-label="Less">−</button><span>${cart[id]}</span><button data-u="${id}" aria-label="More">+</button></span></div>`}).join('');
   h+=`<div style="display:flex;justify-content:space-between;margin:16px 0;font-weight:600"><span>Total</span><span>${fmt(total())}</span></div><button class="pill" id="co">Checkout</button>`}
  else h+=`<p class="note" style="margin-top:12px">Delivery charges are excluded in this demo.</p><input id="f1" placeholder="Full name" autocomplete="name"><input id="f2" placeholder="Phone number" inputmode="tel" autocomplete="tel"><input id="f3" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code"><input id="f4" placeholder="Delivery address" autocomplete="street-address"><p class="err" id="er"></p><button class="pill" id="pay">Pay ${fmt(total())} (demo)</button><p class="note">Demo only. No real payment is taken.</p>`;
  $('dr').innerHTML=h;$('x').onclick=()=>drawer(false);
@@ -409,7 +502,20 @@ function drawer(open){localStorage.setItem('aquaCart',JSON.stringify(cart));$('c
 $('cartBtn').onclick=()=>{step=step==='done'?'cart':step;drawer($('dr').hidden)};
 $('bk').onclick=()=>drawer(false);
 
- setMode(sessionStorage.getItem('aquaMode')==='store'?'store':'showroom');drawer(false);route();
+let lastMode;
+try { lastMode = sessionStorage.getItem('aquaMode'); } catch {}
+setMode(lastMode === 'store' ? 'store' : 'showroom');
+drawer(false);
+route();
+initShowroom().then(scene => {
+  showroom = scene;
+  showroomStatus('');
+  if (mode === 'showroom') showroom.resize();
+  else renderStore();
+}).catch(error => {
+  console.error('Showroom startup failed', error);
+  showroomStatus('3D could not start. You can still browse products.', true);
+});
 </script>
 </body>
 </html>

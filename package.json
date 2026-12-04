@@ -1,1 +1,19 @@
-{"name":"aqua-virtual-showroom","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node dev.mjs","test":"node --test"},"engines":{"node":">=20"}}
+{
+  "name": "aqua-virtual-showroom",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "test": "node --test",
+    "build": "node scripts/prepare-vendor.mjs",
+    "predev": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "meshoptimizer": "0.24.0",
+    "three": "0.128.0"
+  }
+}

@@ -28,14 +28,15 @@ http.createServer(async (req, res) => {
 
     const isPage = pathname === '/' || pathname === '/index.html';
     const isModel = /^\/models\/[a-z0-9-]+\.glb$/.test(pathname);
-    if (!isPage && !isModel) return res.status(404).json({error:'Not found'});
+    const isVendor = /^\/vendor\/(three\.min|GLTFLoader|meshopt_decoder)\.js$/.test(pathname);
+    if (!isPage && !isModel && !isVendor) return res.status(404).json({error:'Not found'});
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return res.status(405).json({error:'Method not allowed'});
     }
 
     const path = isPage ? '/index.html' : pathname;
     const content = await readFile(new URL('./public' + path, import.meta.url));
-    res.setHeader('Content-Type', isPage ? 'text/html; charset=utf-8' : 'model/gltf-binary');
+    res.setHeader('Content-Type', isPage ? 'text/html; charset=utf-8' : isVendor ? 'text/javascript; charset=utf-8' : 'model/gltf-binary');
     res.setHeader('Content-Length', content.length);
     res.end(req.method === 'HEAD' ? undefined : content);
   } catch (error) {

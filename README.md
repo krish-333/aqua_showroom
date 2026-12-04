@@ -1,7 +1,7 @@
 # Aqua Ceramics — Vercel showroom demo
 
 ## Local preview
-Install Node.js 20 or newer. Run `npm run dev` and visit http://localhost:3000. No npm dependencies are needed. Three.js and Meshoptimizer are loaded from a CDN, so internet and WebGL are required. Run `npm test` for backend validation tests.
+Install Node.js 20 or newer. Run `npm ci`, then `npm run dev` and visit http://localhost:3000. The build serves Three.js and Meshoptimizer locally. WebGL is required for the walkthrough, while the catalogue and cart can run without it. Run `npm test` for backend validation tests.
 
 ## GitHub + Vercel
 1. Create a GitHub repository and upload the CONTENTS of this folder (package.json and vercel.json must be at repository root).
