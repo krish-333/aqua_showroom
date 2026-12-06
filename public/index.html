@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aqua Ceramics – Virtual Showroom (Demo)</title>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#f2f4f4;--fg:#16201f;--mut:#5d6b6a;--card:#fff;--line:#dbe2e1;--acc:#0b5d63;--accfg:#fff;
 color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -92,26 +91,26 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <body>
 <header>
   <div class="logo">Aqua Ceramics<small>Sanitaryware showroom · Vile Parle</small></div>
-  <button class="pill ghost" id="mode"></button>
+  <button class="pill ghost" id="mode">Browse products</button>
   <button class="pill" id="cartBtn">Cart (0)</button>
 </header>
 <main>
   <section id="showroom">
-    <section id="quick-tour" aria-label="Showroom photo tour" hidden>
+    <section id="quick-tour" aria-label="Showroom photo tour">
       <div class="tour-inner">
         <div class="tour-top"><p>Showroom tour</p><button class="pill ghost" id="try-3d">Open live 3D</button></div>
         <p class="note" id="tour-status" role="status">Swipe the photo to tour the showroom.</p>
         <button class="pill" id="tour-product" hidden></button>
-        <img id="tour-photo" width="760" height="760" alt="">
+        <img id="tour-photo" src="/tour/view-0.webp" fetchpriority="high" width="760" height="760" alt="Showroom entrance">
         <div class="tour-nav">
           <button class="pill ghost" id="tour-prev" aria-label="Previous showroom view">‹</button>
-          <p id="tour-caption" aria-live="polite"></p>
+          <p id="tour-caption" aria-live="polite">Showroom entrance</p>
           <button class="pill ghost" id="tour-next" aria-label="Next showroom view">›</button>
         </div>
       </div>
     </section>
     <button class="pill ghost" id="view-tour" hidden>Photo tour</button>
-    <div id="showroom-state"><p id="showroom-message" role="status">Loading the showroom…</p><button class="pill" id="retry" hidden>Reload showroom</button></div>
+    <div id="showroom-state" hidden><p id="showroom-message" role="status">Loading the showroom…</p><button class="pill" id="retry" hidden>Reload showroom</button></div>
     <div id="walk-stick" aria-hidden="true" hidden><span id="walk-knob"></span></div>
     <div class="pad" hidden><button class="nav" id="prev" aria-label="Look left">‹</button><button class="nav" id="fwd" aria-label="Walk forward">▲</button><button class="nav" id="bak" aria-label="Walk back">▼</button><button class="nav" id="next" aria-label="Look right">›</button></div>
     <div class="hint" hidden><span class="keyboard-help">WASD or arrow keys to walk. Drag to look. Click a product to open it.</span><span class="touch-help">Drag the circle to walk. Swipe the scene to look. Tap a product.</span></div>
@@ -122,6 +121,7 @@ input{width:100%;padding:10px;margin:0 0 10px;border:1px solid var(--line);borde
 <div class="bk" id="bk" hidden></div>
 <aside class="dr" id="dr" hidden></aside>
 
+<script type="application/json" id="catalogue-data">null</script>
 <script type="module">
 const $=id=>document.getElementById(id),fmt=n=>'₹'+n.toLocaleString('en-IN');
 const CAT={vanity:'Vanities',wc:'Toilets',bidet:'Bidets',basin:'Basins',vessel:'Basins',urinal:'Urinals',"faucet":"Faucets","shower":"Showers","cloud":"Cloud Showers","heater":"Water Heaters","wellness":"Innovative Wellness Solutions","whirlpool":"Whirlpool Bathtubs","tub":"Bath Tubs","spa":"Spas","sauna":"Saunas","enclosure":"Shower Enclosure","steam":"Steam Bath Solutions","panel":"Shower Panels","flush":"Flushing Systems","accessory":"Accessories","diverter":"Diverters & Shower Valves","thermo":"Thermostatic Mixers","light":"Lighting"};
@@ -134,15 +134,7 @@ function showroomStatus(message, retry = false) {
     control.hidden = Boolean(message);
   });
 }
-let P;
-try {
-  const response = await fetch('/api/products');
-  if (!response.ok) throw new Error('Catalogue unavailable');
-  P = await response.json();
-} catch (error) {
-  showroomStatus('The catalogue could not load. Check your connection and reload.', true);
-  throw error;
-}
+const P = JSON.parse($('catalogue-data').textContent);
 const get = id => P.find(product => product.id === id);
 
 let mode = 'showroom';
@@ -769,8 +761,7 @@ async function openLiveShowroom() {
   }
 }
 $('try-3d').onclick = openLiveShowroom;
-if (matchMedia('(pointer: coarse)').matches) showPhotoTour();
-else openLiveShowroom();
+showPhotoTour();
 </script>
 </body>
 </html>

@@ -36,7 +36,7 @@ http.createServer(async (req, res) => {
     }
 
     const path = isPage ? '/index.html' : pathname;
-    const content = await readFile(new URL('./public' + path, import.meta.url));
+    const content = await readFile(new URL('./dist' + path, import.meta.url));
     res.setHeader('Content-Type', isPage ? 'text/html; charset=utf-8' : isVendor ? 'text/javascript; charset=utf-8' : isTour ? 'image/webp' : 'model/gltf-binary');
     res.setHeader('Content-Length', content.length);
     res.end(req.method === 'HEAD' ? undefined : content);
