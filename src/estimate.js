@@ -8,9 +8,10 @@ export function reference(p, finish) {
     kind = p.category,
     s = (p.name + ' ' + p.desc).toLowerCase()
   const test = (r) => r.test(s)
-  const dims = (s.match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:\s*[x×*]\s*(\d{3,4}))?/i) || [])
-    .slice(1)
-    .map((x) => Number(x) / 1000)
+  const named = (r) => r.test(p.name.toLowerCase())
+  const dims = (s.match(/(\d{2,4})\s*[x×*]\s*(\d{2,4})(?:\s*[x×*]\s*(\d{2,4}))?\s*(cm|mm)?/i) || []).slice(1)
+  const units = dims.pop() === 'cm' ? 100 : 1000
+  for (let i = 0; i < dims.length; i++) dims[i] = Number(dims[i] || 0) / units
   const shape = test(/square|rectang|kubix|quadrant/),
     PI = Math.PI
   const white = /WHT|WHM|BLM/.test(p.code) ? finish : ceramic
@@ -140,7 +141,11 @@ export function reference(p, finish) {
     const h = test(/half/) ? 0.32 : 0.68
     cube(0.189, h, 0.213, 0, h / 2, 0, white, 0.054)
     cube(0.223, 0.072, 0.234, 0, h - 0.024, 0, white, 0.024)
-  } else if (kind === 'Basins' || tub || (test(/bidet/) && kind === 'Sanitaryware')) {
+  } else if (
+    kind === 'Basins' ||
+    tub ||
+    (named(/bidet/) && !named(/wc|water closet/) && kind === 'Sanitaryware')
+  ) {
     let w = dims[0] || (tub ? 1.74 : 0.55),
       d = dims[1] || (tub ? 0.8 : 0.4),
       h = dims[2] || (tub ? 0.56 : 0.16)
@@ -149,7 +154,7 @@ export function reference(p, finish) {
       h = Math.min(h, 0.21)
       cube(0.187, 0.68, 0.198, 0, 0.34, 0, white, 0.068)
     }
-    if (test(/bidet/)) {
+    if (named(/bidet/) && !named(/wc|water closet/)) {
       h = 0.38
       d = 0.56
       w = 0.36
@@ -188,24 +193,33 @@ export function reference(p, finish) {
     if (test(/tray|ledge/)) cube(dims[0] || 0.9, 0.065, dims[1] || 0.9, 0, 0, 0, white, 0.027)
     else {
       const w = Math.min(3.6, dims[0] || Number(s.match(/(?:w\s*:?\s*)(\d{3,4})/)?.[1] || 1250) / 1000),
-        h = Number(s.match(/(?:h\s*:?\s*)(\d{3,4})/)?.[1] || 2020) / 1000,
+        h = dims[2] || Number(s.match(/(?:h\s*:?\s*)(\d{3,4})/)?.[1] || 2020) / 1000,
         sauna = kind === 'Saunas',
+        screen = named(/bath screen/),
+        d = screen ? 0.13 : dims[1] || 1,
+        front = d / 2 - 0.01,
         wood = metal(0xb38458, 0.67, 0.02)
-      const panels = Number(s.match(/(\d)\s*part/)?.[1] || 2)
-      for (let i = 1; i < panels; i++) cube(0.012, h, 0.026, (i / panels - 0.5) * w, h / 2, 0.488)
-      cube(w, 0.046, 1, 0, 0, 0, sauna ? wood : white)
-      for (let i of [-1, 1]) {
-        cube(w * 0.496, h, 0.012, i * w * 0.25, h / 2, 0.49, glass)
-        cube(0.014, h, 0.98, i * w * 0.5, h / 2, 0, sauna ? wood : glass)
-        for (let z of [-0.49, 0.49]) cube(0.024, h, 0.025, i * w * 0.5, h / 2, z)
+      const panels = Math.max(1, Number(s.match(/(\d)\s*part/)?.[1] || (screen ? 1 : 2)))
+      for (let i = 0; i < panels; i++) {
+        cube(w / panels - 0.005, h, 0.011, ((i + 0.5) * w) / panels - w / 2, h / 2, front, glass)
+        if (i) cube(0.012, h, 0.026, (i / panels - 0.5) * w, h / 2, front)
       }
-      for (let y of [0.013, h]) cube(w, 0.032, 0.038, 0, y, 0.49)
-      for (let y of [0.83, 1.16]) disk(0.013, 0.078, -0.068, y, 0.52, finish, PI / 2)
-      disk(0.012, 0.36, -0.068, 0.995, 0.557)
+      if (!screen) cube(w, 0.046, d, 0, 0, 0, sauna ? wood : white)
+      for (let i of [-1, 1]) {
+        if (!screen) cube(0.014, h, d - 0.02, i * w * 0.5, h / 2, 0, sauna ? wood : glass)
+        for (let z of screen ? [front] : [-front, front]) cube(0.024, h, 0.025, i * w * 0.5, h / 2, z)
+      }
+      for (let y of [0.013, h]) cube(w, 0.032, 0.038, 0, y, front)
+      if (!screen || test(/openable|pivot|swing|sliding/)) {
+        const x = screen ? w * 0.4 : -0.068
+        for (let y of [0.83, 1.16]) disk(0.013, 0.078, x, y, front + 0.03, finish, PI / 2)
+        disk(0.012, 0.36, x, 0.995, front + 0.067)
+      }
       if (sauna) {
-        for (let i = 0; i < 19; i++) cube(w, 0.102, 0.053, 0, i * 0.107 + 0.04, -0.49, wood)
-        cube(w, 0.137, 0.44, 0, 0.452, -0.26, wood)
-        cube(w, 0.07, 1, 0, h, 0, wood)
+        for (let i = 0; i < 19; i++) cube(w, h / 19 - 0.004, 0.053, 0, ((i + 0.5) * h) / 19, -front, wood)
+        for (let i = 0; i < 6; i++) cube(w, 0.048, 0.066, 0, 0.498, -front + 0.085 + i * 0.073, wood)
+        for (let x of [-w * 0.42, 0, w * 0.42]) cube(0.064, 0.474, 0.43, x, 0.237, -front + 0.26, wood)
+        cube(w, 0.07, d, 0, h, 0, wood)
       }
     }
   } else if (kind === 'Water heaters') {
@@ -255,9 +269,9 @@ export function reference(p, finish) {
       mesh(new T.CylinderGeometry(0.015, 0.015, 0.016, 6), chrome, x, 0.08, 0)
       for (let i = 0; i < 27; i++) disk(0.009, 0.001, x, -0.09 + i * 0.0041, 0)
     }
-  } else if (test(/seal|gasket/)) {
+  } else if (named(/seal|gasket/)) {
     mesh(new T.TorusGeometry(0.068, 0.013, 12, 80), onyx, 0, 0, 0)
-  } else if (test(/shower arm|pan connector|drain pipe|vario bend/)) {
+  } else if (named(/shower arm|pan connector|drain pipe|vario bend/)) {
     const arm = test(/shower arm/),
       r = arm ? 0.014 : 0.042
     disk(r * 1.64, 0.009, 0, 0, 0, finish, PI / 2)
@@ -298,7 +312,7 @@ export function reference(p, finish) {
       ],
       0.009,
     )
-  } else if (test(/rail|rack|grab bar|holder|towel|handle|basket/)) {
+  } else if (kind === 'Accessories' && named(/rail|rack|grab bar|holder|towel|handle|basket/)) {
     const w = dims[0] || 0.486
     for (let x of [-w / 2, w / 2]) {
       disk(0.033, 0.009, x, 0, 0, finish, PI / 2)
@@ -306,11 +320,15 @@ export function reference(p, finish) {
     }
     disk(0.011, w + 0.03, 0, 0, 0.074, finish, 0, PI / 2)
     if (test(/ring/)) mesh(new T.TorusGeometry(0.095, 0.009, 15, 80), finish, 0, -0.088, 0.071)
-  } else if (test(/hand shower/)) {
+  } else if (named(/hand shower/)) {
     disk(0.016, 0.18, 0, -0.131, 0)
     disk(0.058, 0.032, 0, 0, 0, finish, PI / 2)
     disk(0.052, 0.008, 0, 0, 0.018, onyx, PI / 2)
-  } else if (test(/concealed body|regular body|concealed installation|in-wall/) && !test(/exposed part/)) {
+  } else if (
+    named(/concealed body|regular body|concealed installation|in-wall|mixer body/) ||
+    (test(/concealed body|regular body|concealed installation|in-wall/) &&
+      !test(/exposed part|thermostatic|diverter|lever/))
+  ) {
     const alloy = metal(0xb69858, 0.4)
     disk(0.047, 0.076, 0, 0, 0, alloy, PI / 2)
     disk(0.028, 0.078, 0, 0, 0.055, chrome, PI / 2)
@@ -329,6 +347,32 @@ export function reference(p, finish) {
       )
       disk(0.014, 0.006, x * 0.085, y * 0.085, 0, onyx, 0, ((q + 1) * PI) / 2)
     }
+  } else if (kind === 'Cloud showers') {
+    const ports = Number(s.match(/(\d) outlets?/)?.[1] || 2)
+    cube(0.27, 0.122, 0.025, 0, 0, 0, finish, 0.012)
+    cube(0.26, 0.113, 0.009, 0, 0, 0.014, onyx, 0.004)
+    for (let i = 0; i < ports; i++) {
+      const x = -0.104 + i * 0.038
+      disk(0.014, 0.004, x, 0.022, 0.02, finish, PI / 2)
+      disk(0.011, 0.004, x, 0.022, 0.021, onyx, PI / 2)
+      cube(0.018, 0.003, 0.002, x, -0.003, 0.02, ceramic)
+    }
+    disk(0.038, 0.035, 0.08, 0, 0.031, finish, PI / 2)
+    disk(0.029, 0.004, 0.08, 0, 0.049, onyx, PI / 2)
+    cube(0.002, 0.01, 0.006, 0.08, 0.026, 0.05, ceramic)
+  } else if (named(/exposed (thermostatic |bath |bath & |thermostatic bath & )*shower mixer|wall mixer/)) {
+    disk(0.024, 0.28, 0, 0, 0.079, finish, 0, PI / 2)
+    for (const side of [-1, 1]) {
+      disk(0.031, 0.011, 0.075 * side, 0, 0, finish, PI / 2)
+      disk(0.015, 0.08, 0.075 * side, 0, 0.04, finish, PI / 2)
+      disk(0.025, 0.004, side * 0.105, 0, 0.079, onyx, 0, PI / 2)
+      cube(0.025, 0.012, 0.016, side * 0.121, 0.023, 0.079)
+    }
+    if (test(/spout/)) {
+      cube(0.04, 0.024, 0.124, 0, 0, 0.15)
+      disk(0.013, 0.012, 0, -0.014, 0.19, onyx)
+    }
+    disk(0.012, 0.027, 0.043, -0.032, 0.079)
   } else if (test(/bib cock|angular stop|tub spout|bath spout/)) {
     const len = test(/spout/) ? 0.18 : 0.107
     disk(0.033, 0.008, 0, 0, 0, finish, PI / 2)
@@ -346,7 +390,11 @@ export function reference(p, finish) {
       disk(0.021, 0.06, 0, 0.028, 0.071)
       cube(0.027, 0.012, 0.08, 0, 0.06, 0.087)
     }
-  } else if (kind === 'Faucets' && !test(/valve|diverter|concealed|wall mount|exposed|mixer body/)) tap()
+  } else if (
+    kind === 'Faucets' &&
+    !test(/valve|diverter|concealed|wall mount|exposed|mixer body|thermostatic|wall mixer/)
+  )
+    tap()
   else if (kind === 'Accessories' && test(/soap|dispenser|tumbler/)) {
     disk(0.04, 0.15, 0, 0, 0, ceramic)
     disk(0.023, 0.038, 0, 0.091, 0)
@@ -357,14 +405,18 @@ export function reference(p, finish) {
     cube(0.246, 0.151, 0.023, 0, 0.088, 0.052, chrome)
   } else {
     const flush = kind === 'Flushing',
-      width = flush ? 0.246 : 0.195
-    if (shape || flush || kind === 'Thermostats' || test(/spout|wall mount/))
-      cube(width, 0.152, 0.014, 0, 0, 0)
+      twin = test(/thermostatic|aquamax/) || kind === 'Thermostats',
+      width = flush ? 0.246 : twin ? 0.235 : 0.195
+    if (shape || flush || twin || test(/spout|wall mount/)) cube(width, 0.152, 0.014, 0, 0, 0)
     else disk(0.08, 0.014, 0, 0, 0, finish, PI / 2)
     if (flush) {
       for (let x of [-0.044, 0.044]) disk(x < 0 ? 0.044 : 0.029, 0.009, x, 0, 0.011, finish, PI / 2)
     } else {
-      for (let x of kind === 'Thermostats' ? [-0.056, 0.056] : [0]) {
+      if (!twin && test(/diverter|button assembly/)) {
+        disk(0.012, 0.041, 0, 0.055, 0.024, finish, PI / 2)
+        disk(0.016, 0.013, 0, 0.055, 0.052, finish, PI / 2)
+      }
+      for (let x of twin ? [-0.056, 0.056] : [0]) {
         disk(0.031, 0.06, x, 0, 0.038, finish, PI / 2)
         disk(0.027, 0.004, x, 0, 0.068, onyx, PI / 2)
         disk(0.032, 0.02, x, 0, 0.079, finish, PI / 2)

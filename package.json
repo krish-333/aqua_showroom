@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node tools/check.mjs --quick && vite build && node tools/photos.mjs",
+    "build": "node tools/check.mjs --quick && vite build && node tools/coverage.mjs && node tools/photos.mjs",
     "preview": "vite preview",
     "test": "node tools/check.mjs && node tools/estimate-test.mjs"
   },

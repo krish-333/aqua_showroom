@@ -20,6 +20,8 @@ The Vite server runs the photo and model routes for local testing. Vercel builds
 
 Drag to look around, tap a floor point to walk, or use the arrow keys, WASD and the mobile joystick. Select a plus marker or a fitting, drag to inspect the shape, then use the photo tab for the manufacturer image. The room stays mounted while the product drawer is open. The catalogue lists a representative card per family with an individual swatch for each finish. A shared link containing a SKU opens that particular product.
 
+Choose **View in showroom** on a product to stage its selected finish on the centre island. The camera moves into position, and you can walk around the display. Tap the fitting or Details to reopen it. The centre control frames the item again and the cross restores the original bath display. Models use a uniform display scale and preserve their proportions. This feature requires WebGL.
+
 Favourites and the bag are local to this browser. Visitors can export quantities, product codes and source links for a dealer quote. No customer data is submitted, no orders are placed and no payments are taken.
 
 ## Coverage on 14 December 2026
@@ -32,6 +34,8 @@ Favourites and the bag are local to this browser. Visitors can export quantities
 | Same product code with the finish segment removed | 2,698 |
 | Illustrative 3D estimates | 1,579 |
 | Distinct bundled manufacturer geometries | 951 |
+
+The build generates [a CAD request list](https://aquashowroom.vercel.app/cad-request.csv) with the 732 families using estimates and [a full coverage report](https://aquashowroom.vercel.app/model-coverage.csv) with one row per code. The first file groups finish variants to simplify requests for manufacturer geometry. The second includes source links and the missing photo reference.
 
 The catalogue combines the published English bath sitemap and category listings at [Jaquar India](https://www.jaquar.com/en/jaquar-products). Entries are deduplicated by product code. Product page IDs alone are insufficient because several finishes can share one ID. The photograph for SPJ-GRF-10429PM was a placeholder at source, so it opens on the finish-adjusted manufacturer model. Availability and dealer pricing are outside this snapshot.
 

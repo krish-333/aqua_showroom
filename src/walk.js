@@ -48,7 +48,7 @@ export async function start(canvas, layer, select, notify, lost) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.04, 28)
   camera.rotation.order = 'YXZ'
-  const { items, features, ground, mirror } = await build(scene, small)
+  const { items, features, ground, mirror, originals, finishes } = await build(scene, small)
   let frame = 0,
     dirty = true,
     moving = false,
@@ -65,8 +65,11 @@ export async function start(canvas, layer, select, notify, lost) {
   const ctl = new AbortController(),
     listen = (el, event, fn, options = {}) =>
       el.addEventListener(event, fn, { ...options, signal: ctl.signal })
+  let display = null
   const point = (item) =>
-    select(displaySKU[item.id], item.mat === brass ? 'gold' : item.mat === onyx ? 'black' : '')
+    item.sku
+      ? select(item.sku)
+      : select(displaySKU[item.id], item.mat === brass ? 'gold' : item.mat === onyx ? 'black' : '')
   for (let item of features) {
     const pin = document.createElement('button')
     pin.setAttribute('aria-label', 'Inspect ' + displaySKU[item.id])
@@ -78,6 +81,48 @@ export async function start(canvas, layer, select, notify, lost) {
     item.pin = pin
   }
   const targets = items.map((e) => e.g)
+  const sideTargets = targets.filter((g) => g.parent !== originals)
+  function clearDisplay() {
+    display?.dispose()
+    display = null
+    originals.visible = true
+    dirty = true
+    request()
+  }
+  function focus() {
+    if (!display) return
+    const { target, size, large } = display
+    const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+    const distance = Math.max(
+      large ? 2.2 : 1.29,
+      (0.7 * size.x + 0.26 * size.z) / (camera.aspect * half) + 0.36 * size.z,
+      (0.8 * size.y + 0.24 * size.z) / half + 0.27 * size.z,
+    )
+    go(1, false, {
+      to: v(
+        -Math.min(1.05, distance * 0.317),
+        Math.min(1.69, target.y + (large ? 0.73 : 0.38)),
+        Math.min(3.38, target.z + distance),
+      ),
+      tgt: target.toArray(),
+    })
+  }
+  async function stage(p, signal) {
+    const { exhibit } = await import('./display')
+    const next = await exhibit(p, finishes, signal)
+    if (signal.aborted) {
+      next.dispose()
+      return
+    }
+    clearDisplay()
+    display = next
+    originals.visible = false
+    next.product.traverse((o) => {
+      if (o.isMesh) o.userData.item = { sku: p.sku }
+    })
+    scene.add(next.root)
+    focus()
+  }
   function project() {
     const used = [],
       W = innerWidth,
@@ -93,6 +138,7 @@ export async function start(canvas, layer, select, notify, lost) {
         y = ((1 - q.y) * H) / 2
       const ok =
         show &&
+        (!display || f.g.parent !== originals) &&
         q.z < 1 &&
         q.z > 0 &&
         x > 26 &&
@@ -125,7 +171,8 @@ export async function start(canvas, layer, select, notify, lost) {
     dirty = true
     request()
   }
-  function go(index, instant = false) {
+  function go(index, instant = false, custom) {
+    if (!custom && display) clearDisplay()
     let [, pos, tgt] = areas[index]
     const to = v(...pos),
       dest = camera.clone()
@@ -144,6 +191,10 @@ export async function start(canvas, layer, select, notify, lost) {
       }
       if (index === 4) tgt = [3.5, 0.71, 2.3]
       if (index === 2) tgt = [-3.51, 1.26, 2.61]
+    }
+    if (custom) {
+      to.copy(custom.to)
+      tgt = custom.tgt
     }
     dest.position.copy(to)
     dest.lookAt(...tgt)
@@ -233,7 +284,8 @@ export async function start(canvas, layer, select, notify, lost) {
   }
   function hit(e) {
     aim(e)
-    return ray.intersectObjects(targets, true)[0]?.object.userData.item
+    return ray.intersectObjects(display ? [...sideTargets, display.root] : targets, true)[0]?.object.userData
+      .item
   }
   listen(canvas, 'pointerdown', (e) => {
     if (!active || !e.isPrimary) return
@@ -350,6 +402,8 @@ export async function start(canvas, layer, select, notify, lost) {
   notify()
   return {
     go,
+    stage,
+    focus,
     move(x, z) {
       anim = null
       stick = [x, z]
@@ -371,6 +425,7 @@ export async function start(canvas, layer, select, notify, lost) {
     },
     destroy() {
       active = false
+      clearDisplay()
       ctl.abort()
       cancelAnimationFrame(frame)
       layer.replaceChildren()

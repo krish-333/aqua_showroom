@@ -105,7 +105,25 @@ function Viewer({ p, onError }) {
     </div>
   )
 }
-function Detail({ p, variants, pick, like, saved, add, inBag, showBag, share }) {
+function Detail({ p, variants, pick, like, saved, add, inBag, showBag, share, stage }) {
+  const [placing, setPlacing] = useState(false)
+  const [issue, setIssue] = useState(false)
+  const task = useRef()
+  useEffect(() => () => task.current?.abort(), [])
+  async function place() {
+    const controller = new AbortController()
+    task.current = controller
+    setIssue(false)
+    setPlacing(true)
+    try {
+      await stage(p, controller.signal)
+    } catch {
+      if (!controller.signal.aborted) {
+        setIssue(true)
+        setPlacing(false)
+      }
+    }
+  }
   const [mode, setMode] = useState(p.match ? '3d' : 'photo'),
     [failed, setFailed] = useState(false)
   const [source, setSource] = useState()
@@ -175,6 +193,14 @@ function Detail({ p, variants, pick, like, saved, add, inBag, showBag, share }) 
             )}
           </div>
         )}
+        {stage && (
+          <button className="place" disabled={placing} onClick={place}>
+            <Box />
+            {placing ? 'Preparing display…' : p.match ? 'View in showroom' : 'View estimate in showroom'}
+            <ArrowRight />
+          </button>
+        )}
+        {issue && <p role="alert">Couldn’t load this fitting. Try again or check the photo.</p>}
         <div className="row">
           <strong>Finish</strong>
           <span>{p.finish}</span>
@@ -256,6 +282,8 @@ function App() {
   const [products, setProducts] = useState([]),
     [visible, setVisible] = useState(false),
     [still, setStill] = useState(false)
+  const [display, setDisplay] = useState(null)
+  const arrival = useRef(0)
   const [area, setArea] = useState(0),
     [panel, setPanel] = useState(''),
     [current, setCurrent] = useState(null)
@@ -279,6 +307,8 @@ function App() {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const go = (n) => {
     n = (n + areas.length) % areas.length
+    arrival.current = n
+    setDisplay(null)
     setArea(n)
     walk.current?.go(n)
     setPanel('')
@@ -288,6 +318,14 @@ function App() {
     if (p && !current) scroll.current = dialog.current.scrollTop
     setCurrent(p)
     history.replaceState(null, '', p ? '?sku=' + encodeURIComponent(p.sku) : location.pathname)
+  }
+  const stage = async (p, signal) => {
+    await walk.current.stage(p, signal)
+    if (signal.aborted) return
+    setDisplay(p)
+    setArea(1)
+    setPanel('')
+    pick(null)
   }
   const hide = () => {
     if (current) pick(null)
@@ -357,6 +395,7 @@ function App() {
   }, [bag])
   useEffect(() => {
     const fallback = () => {
+      setDisplay(null)
       setStill(true)
       window.done = true
     }
@@ -392,6 +431,7 @@ function App() {
       )
       .then((w) => {
         walk.current = w
+        if (arrival.current) w.go(arrival.current, true)
         w.pause(dialog.current.open)
       })
       .catch(fallback)
@@ -493,25 +533,45 @@ function App() {
           </div>
         </header>
         <footer>
-          <section className="caption" aria-live="polite">
-            <div className="steps">
-              <span>{num(area + 1)}</span>
-              <div>
-                {areas.map((v, i) => (
-                  <i key={i} className={i === area ? 'here' : ''} />
-                ))}
+          {display ? (
+            <section className="caption display" aria-live="polite">
+              <div className="modelType">
+                {display.match === 2 ? 'Jaquar model' : display.match ? 'Simulated finish' : '3D estimate'} ·
+                Display scale
               </div>
-              <span>{num(areas.length)}</span>
-            </div>
-            <h1>{areas[area][0]}</h1>
-            <div className="directions">
-              {button(() => go(area - 1), 'Previous display', <ChevronLeft />)}
-              {button(() => go(area + 1), 'Next display', <ChevronRight />)}
-              <button className="rooms" onClick={() => open('rooms')}>
-                <Layers /> All displays
-              </button>
-            </div>
-          </section>
+              <h1>{title(display)}</h1>
+              <div className="identity">
+                {display.sku} · {display.finish}
+              </div>
+              <div className="directions">
+                <button className="rooms" onClick={() => pick(display)}>
+                  Details <ArrowRight />
+                </button>
+                {button(() => walk.current.focus(), 'Centre product', <Move3d />)}
+                {button(() => go(0), 'Restore original display', <X />)}
+              </div>
+            </section>
+          ) : (
+            <section className="caption" aria-live="polite">
+              <div className="steps">
+                <span>{num(area + 1)}</span>
+                <div>
+                  {areas.map((v, i) => (
+                    <i key={i} className={i === area ? 'here' : ''} />
+                  ))}
+                </div>
+                <span>{num(areas.length)}</span>
+              </div>
+              <h1>{areas[area][0]}</h1>
+              <div className="directions">
+                {button(() => go(area - 1), 'Previous display', <ChevronLeft />)}
+                {button(() => go(area + 1), 'Next display', <ChevronRight />)}
+                <button className="rooms" onClick={() => open('rooms')}>
+                  <Layers /> All displays
+                </button>
+              </div>
+            </section>
+          )}
           {still ? (
             <button className="hint" onClick={() => open('catalogue')}>
               <LayoutGrid />
@@ -580,6 +640,7 @@ function App() {
           <Detail
             key={current.id}
             p={current}
+            stage={visible && !still ? stage : undefined}
             variants={products.filter((p) => p.family === current.family)}
             pick={pick}
             like={like}

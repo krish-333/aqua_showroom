@@ -1220,3 +1220,81 @@ small,
     margin: 0;
   }
 }
+.place {
+  margin-top: 17px;
+  border: 1px solid #2953544a;
+  background: #f0f3f0;
+  color: var(--teal);
+  border-radius: 48px;
+  width: 100%;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 13px;
+}
+.place svg {
+  width: 17px;
+  height: 17px;
+}
+.place:hover {
+  background: #e4ebe7;
+}
+.place:disabled {
+  opacity: 0.65;
+}
+.display {
+  max-width: min(46vw, 610px);
+  text-shadow: 0 1px 9px #000b;
+}
+.display .rooms {
+  margin-left: 0;
+}
+.display h1 {
+  margin: 6px 0;
+  font-size: clamp(32px, 3.5vw, 49px);
+  text-shadow: inherit;
+}
+.display h1,
+.identity {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.modelType {
+  font-size: 11px;
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.identity {
+  font-size: 13px;
+  margin-bottom: 18px;
+  letter-spacing: 0.05em;
+}
+@media (max-width: 700px) {
+  .display {
+    max-width: calc(100vw - 120px);
+  }
+  .display h1 {
+    font-size: 29px;
+  }
+  .modelType {
+    font-size: 10px;
+    letter-spacing: 0.055em;
+  }
+  .identity {
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+  .display .directions .rooms {
+    padding: 0 11px;
+  }
+}
+@media (max-height: 540px) {
+  .display h1 {
+    font-size: 24px;
+  }
+  .identity {
+    margin-bottom: 9px;
+  }
+}

@@ -308,11 +308,12 @@ export async function build(scene, small) {
   box(island, 0, 0.089, 0, 3.062, 0.035, 1.796, warm, 0.01)
   box(island, 0, 0.148, 0, 3.11, 0.103, 1.87, top, 0.026)
   box(island, 0, 0.202, 0, 3.095, 0.008, 1.85, top, 0.003)
-  shade(island, 0, 0.21, 0, 2.94, 1.66, 0.98)
-  shade(island, 0, 0.212, 0, 2.63, 1.42, 0.99)
-  put(island, 372, 0, 0.208, 0.058, ceramic, 0, true)
-  put(island, 617, 1.038, 0.206, -0.126, brass, 0, true)
-  shade(island, 1.14, 0.21, -0.126, 0.31, 0.3)
+  const originals = group(island, 0, 0, 0)
+  shade(originals, 0, 0.21, 0, 2.94, 1.66, 0.98)
+  shade(originals, 0, 0.212, 0, 2.63, 1.42, 0.99)
+  put(originals, 372, 0, 0.208, 0.058, ceramic, 0, true)
+  put(originals, 617, 1.038, 0.206, -0.126, brass, 0, true)
+  shade(originals, 1.14, 0.21, -0.126, 0.31, 0.3)
   for (let i = 0; i < 3; i++) {
     let x = -1.32 + i * 0.175,
       y = [2.03, 2.36, 2.58][i],
@@ -485,5 +486,5 @@ export async function build(scene, small) {
       if (o.isMesh) o.userData.item = item
     })
   }
-  return { world, items, features, ground, mirror }
+  return { world, items, features, ground, mirror, originals, finishes: { fade, marble } }
 }

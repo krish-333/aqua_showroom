@@ -1,11 +1,16 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { loader, library, metal, prepared, centered, angles, v } from './assets'
+import { loader, library, metal, prepared, centered, angles, v, ceramic, onyx, chrome, brass } from './assets'
 
 let source
 async function geometry(p, models, material, signal) {
   if (models[p.model]) return prepared(models[p.model], material, angles[p.model] || 0)
-  const map = await (source ??= fetch('/geometry.json').then((r) => r.json()))
+  const map = await (source ??= fetch('/geometry.json')
+    .then((r) => r.json())
+    .catch((e) => {
+      source = undefined
+      throw e
+    }))
   let obj
   if (map[p.model]) {
     const [file, offset, length] = map[p.model]
@@ -34,17 +39,39 @@ async function geometry(p, models, material, signal) {
   return prepared(group, material, rotation)
 }
 function finish(p) {
+  if (p.category === 'Enclosures' && /tray|ledge/i.test(p.name)) return metal(p.hue, 0.28, 0.03)
   if (['Sanitaryware', 'Basins', 'Baths', 'Spas', 'Whirlpools', 'Water heaters'].includes(p.category))
     return metal(p.hue, p.code === 'WHT' ? 0.18 : 0.3, 0.025)
   return metal(p.hue, /matt|satin/i.test(p.finish) ? 0.36 : 0.15, /black matt/i.test(p.finish) ? 0.63 : 0.96)
 }
-export async function viewer(canvas, p, signal) {
+export async function productModel(p, signal) {
   const { env, models } = await library()
+  signal.throwIfAborted()
   const material = finish(p)
   let model
   if (p.match) model = await geometry(p, models, material, signal)
   else model = (await import('./estimate')).reference(p, material)
-  if (signal.aborted) return
+  const release = () => {
+    const materials = new Set([material])
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      if (!models[p.model]) o.geometry.dispose()
+      if (![ceramic, onyx, chrome, brass].includes(o.material)) materials.add(o.material)
+    })
+    materials.forEach((m) => m.dispose())
+  }
+  if (signal.aborted) {
+    release()
+    signal.throwIfAborted()
+  }
+  return { model, release, env }
+}
+export async function viewer(canvas, p, signal) {
+  const { model, release, env } = await productModel(p, signal)
+  if (signal.aborted) {
+    release()
+    return
+  }
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -100,11 +127,7 @@ export async function viewer(canvas, p, signal) {
     () => {
       controls.dispose()
       ro.disconnect()
-      if (!models[p.model])
-        model.traverse((o) => {
-          if (o.isMesh) o.geometry.dispose()
-        })
-      material.dispose()
+      release()
       renderer.dispose()
       renderer.forceContextLoss()
     },
