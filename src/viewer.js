@@ -44,6 +44,34 @@ function finish(p) {
     return metal(p.hue, p.code === 'WHT' ? 0.18 : 0.3, 0.025)
   return metal(p.hue, /matt|satin/i.test(p.finish) ? 0.36 : 0.15, /black matt/i.test(p.finish) ? 0.63 : 0.96)
 }
+// The manufacturers' CAD exports use different forward axes. Centre the
+// column of a deck-mounted mixer behind the spout for its opening view.
+function faceSpout(model, p) {
+  if (
+    !p.match ||
+    p.category !== 'Faucets' ||
+    !/basin mixer|sink mixer|sensor faucet|pillar cock|tall boy|sink cock/i.test(p.name) ||
+    /wall|concealed|exposed/i.test(p.name)
+  )
+    return
+  const bounds = new T.Box3().setFromObject(model, true)
+  const size = bounds.getSize(v()),
+    foot = new T.Box3(),
+    point = v()
+  const width = Math.max(size.x, size.z)
+  if (size.y < 0.56 * width) return
+  model.traverse((o) => {
+    if (!o.isMesh) return
+    const pos = o.geometry.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
+      if (point.y < bounds.min.y + 0.075 * size.y) foot.expandByPoint(point)
+    }
+  })
+  const { x, z } = foot.getCenter(v())
+  if (Math.hypot(x, z) > width * 0.12) model.rotation.y += 0.32 - Math.atan2(-x, -z)
+}
+
 export async function productModel(p, signal) {
   const { env, models } = await library()
   signal.throwIfAborted()
@@ -51,6 +79,7 @@ export async function productModel(p, signal) {
   let model
   if (p.match) model = await geometry(p, models, material, signal)
   else model = (await import('./estimate')).reference(p, material)
+  faceSpout(model, p)
   const release = () => {
     const materials = new Set([material])
     model.traverse((o) => {
@@ -102,9 +131,30 @@ export async function viewer(canvas, p, signal) {
   controls.maxPolarAngle = Math.PI - 0.02
   const render = () => renderer.render(scene, camera)
   function reset() {
-    let d = 4.85 / Math.min(1, camera.aspect)
-    let direction = p.category === 'Showers' && size.y * 3 < size.x ? v(0.26, -0.88, 0.77) : v(-0.64, 0.47, 1)
-    camera.position.copy(direction.normalize().multiplyScalar(d))
+    const direction = (
+      p.category === 'Showers' && size.y * 3 < size.x ? v(0.26, -0.88, 0.77) : v(-0.64, 0.47, 1)
+    ).normalize()
+    // Fit the projected silhouette inside the viewer, clear of the tab
+    // bar and the bottom row of rotation controls on narrow screens.
+    camera.position.copy(direction)
+    camera.lookAt(0, 0, 0)
+    const inverse = camera.quaternion.clone().invert()
+    const halfY = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+    const slopeX = halfY * camera.aspect * 0.82
+    const slopeY = halfY * T.MathUtils.clamp(1 - 126 / Math.max(1, canvas.clientHeight), 0.52, 0.74)
+    let d = 3.35
+    const point = v()
+    model.updateMatrixWorld(true)
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      const pos = o.geometry.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        point.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyQuaternion(inverse)
+        d = Math.max(d, point.z + Math.abs(point.x) / slopeX, point.z + Math.abs(point.y) / slopeY)
+      }
+    })
+    controls.maxDistance = Math.max(11, d * 1.95)
+    camera.position.copy(direction.multiplyScalar(d))
     camera.lookAt(0, 0, 0)
     controls.update()
     render()
@@ -136,7 +186,9 @@ export async function viewer(canvas, p, signal) {
   return {
     reset,
     zoom(factor) {
-      camera.position.setLength(T.MathUtils.clamp(camera.position.length() * factor, 0.9, 10))
+      camera.position.setLength(
+        T.MathUtils.clamp(camera.position.length() * factor, 0.9, controls.maxDistance),
+      )
       controls.update()
       render()
     },
