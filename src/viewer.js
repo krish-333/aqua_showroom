@@ -1,0 +1,74 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {loader,library,metal,prepared,centered,angles,v} from './assets'
+
+let source
+async function geometry(p,models,material,signal){
+  if(models[p.model])return prepared(models[p.model],material,angles[p.model]||0)
+  const map=await (source??=fetch('/geometry.json').then(r=>r.json()))
+  let obj
+  if(map[p.model]){
+    const [file,offset,length]=map[p.model]
+    const res=await fetch('/models/'+file+'.bin',{headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal})
+    if(!res.ok)throw Error('Model unavailable')
+    let buffer=await res.arrayBuffer()
+    if(res.status===200&&buffer.byteLength!==length)buffer=buffer.slice(offset,offset+length)
+    obj=await loader.parseAsync(buffer,'')
+  }else{
+    const r=await fetch('/api/geometry?id='+p.model,{signal})
+    if(!r.ok)throw Error('Model unavailable')
+    obj=await loader.parseAsync(await r.arrayBuffer(),'')
+  }
+  const group=centered(obj.scene)
+  const [x,y,z]=group.userData.size
+  if(!Number.isFinite(x+y+z)||!Math.max(x,y,z))throw Error('Invalid model')
+  const rotation=(p.category==='Baths'||p.category==='Basins'||p.category==='Whirlpools')&&z>x*1.12||p.category==='Sanitaryware'&&x>z*1.18||p.category==='Faucets'&&x>z*1.55?1:0
+  return prepared(group,material,rotation)
+}
+function finish(p){
+  if(['Sanitaryware','Basins','Baths','Spas','Whirlpools','Water heaters'].includes(p.category))return metal(p.hue,p.code==='WHT'?.18:.36,.025)
+  return metal(p.hue,/matt|satin/i.test(p.finish)?.36:.15,/black matt/i.test(p.finish)?.63:.96)
+}
+export async function viewer(canvas,p,signal){
+  const {env,models}=await library()
+  const material=finish(p)
+  let model
+  if(p.match)model=await geometry(p,models,material,signal)
+  else model=(await import('./estimate')).reference(p,material)
+  if(signal.aborted)return
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2))
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=.94
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.018,80)
+  scene.environment=env;scene.environmentIntensity=.68;scene.environmentRotation.y=.9
+  const rim=new T.DirectionalLight(0xffedd9,1.28);rim.position.set(2,4,-4);scene.add(rim)
+  scene.add(model)
+  const b=new T.Box3().setFromObject(model,true),size=b.getSize(v()),scale=2/Math.max(...size.toArray())
+  if(!Number.isFinite(scale))throw Error('Invalid model scale')
+  model.scale.multiplyScalar(scale)
+  model.position.sub(b.getCenter(v()).multiplyScalar(scale))
+  const controls=new OrbitControls(camera,canvas)
+  controls.enablePan=false;controls.minDistance=.82;controls.maxDistance=11
+  controls.minPolarAngle=.02;controls.maxPolarAngle=Math.PI-.02
+  const render=()=>renderer.render(scene,camera)
+  function reset(){
+    let d=4.85/Math.min(1,camera.aspect)
+    let direction=p.category==='Showers'&&size.y*3<size.x?v(.26,-.88,.77):v(-.64,.47,1)
+    camera.position.copy(direction.normalize().multiplyScalar(d));camera.lookAt(0,0,0);controls.update();render()
+  }
+  const resize=()=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!h)return
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();reset()
+  }
+  const ro=new ResizeObserver(resize);ro.observe(canvas)
+  controls.addEventListener('change',render)
+  resize()
+  signal.addEventListener('abort',()=>{
+    controls.dispose();ro.disconnect()
+    if(!models[p.model])model.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
+    material.dispose();renderer.dispose();renderer.forceContextLoss()
+  },{once:true})
+  return {reset,zoom(factor){camera.position.setLength(T.MathUtils.clamp(camera.position.length()*factor,.9,10));controls.update();render()}}
+}
